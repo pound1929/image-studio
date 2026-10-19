@@ -202,6 +202,26 @@ interface StudioState {
   revertProjectToOriginal: () => void;
 }
 
+// Debounced session persistence: rapid setter calls (slider ticks, drag
+// frames) coalesce into a single IndexedDB write, flushed when the page hides.
+const PERSIST_DEBOUNCE_MS = 450;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingPersist: (() => void) | null = null;
+
+if (typeof window !== 'undefined') {
+  const flushPersist = () => {
+    if (persistTimer) clearTimeout(persistTimer);
+    persistTimer = null;
+    const fn = pendingPersist;
+    pendingPersist = null;
+    fn?.();
+  };
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPersist();
+  });
+  window.addEventListener('pagehide', flushPersist);
+}
+
 const DEFAULT_MERGE_TEMPLATES: MergeTemplate[] = [
   {
     id: 'tpl-standard-100-50',
@@ -1425,28 +1445,37 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   persistCurrentSession: () => {
-    const st = get();
-    const { imageAId: _a, imageBId: _b, ...mergeRest } = st.mergeCropConfig;
-    saveLastSession({
-      schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
-      activeMode: st.activeMode,
-      activeCropSubMode: st.activeCropSubMode,
-      theme: st.theme,
-      activePanel: st.activePanel,
-      canvasWidth: st.canvasWidth,
-      canvasHeight: st.canvasHeight,
-      canvasPadding: st.canvasPadding,
-      canvasBackground: st.canvasBackground,
-      adjustments: st.adjustments,
-      linkedConfig: st.linkedConfig,
-      activePresetId: st.activePresetId,
-      customPresets: st.customPresets,
-      batchCropConfig: st.batchCropConfig,
-      mergeCropConfig: mergeRest,
-      mergeTemplates: st.mergeTemplates,
-      exportConfig: st.exportConfig,
-      updatedAt: Date.now(),
-    });
+    pendingPersist = () => {
+      const st = get();
+      const { imageAId: _a, imageBId: _b, ...mergeRest } = st.mergeCropConfig;
+      saveLastSession({
+        schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
+        activeMode: st.activeMode,
+        activeCropSubMode: st.activeCropSubMode,
+        theme: st.theme,
+        activePanel: st.activePanel,
+        canvasWidth: st.canvasWidth,
+        canvasHeight: st.canvasHeight,
+        canvasPadding: st.canvasPadding,
+        canvasBackground: st.canvasBackground,
+        adjustments: st.adjustments,
+        linkedConfig: st.linkedConfig,
+        activePresetId: st.activePresetId,
+        customPresets: st.customPresets,
+        batchCropConfig: st.batchCropConfig,
+        mergeCropConfig: mergeRest,
+        mergeTemplates: st.mergeTemplates,
+        exportConfig: st.exportConfig,
+        updatedAt: Date.now(),
+      });
+    };
+    if (persistTimer) clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => {
+      persistTimer = null;
+      const fn = pendingPersist;
+      pendingPersist = null;
+      fn?.();
+    }, PERSIST_DEBOUNCE_MS);
   },
 
   createNamedProfile: async (name, description) => {

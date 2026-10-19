@@ -1301,7 +1301,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
                     onChange={(e) =>
                       updateMergePadding({ [side]: Math.max(0, Number(e.target.value)) })
                     }
-                    className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 font-mono"
+                    className={`w-full px-2 ${isMobileSheet ? 'py-1.5' : 'py-1'} rounded bg-slate-800 border border-slate-700 font-mono`}
                   />
                 </label>
               ))}
@@ -1310,17 +1310,25 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
             <div className="flex items-center justify-between pt-1">
               <span className="text-slate-400">Added Area Fill</span>
               <div className="flex gap-1">
-                {['transparent', '#ffffff', '#000000'].map((c) => (
+                {(['transparent', '#ffffff', '#000000'] as const).map((c) => (
                   <button
                     key={c}
                     onClick={() => updateMergeConfig({ backgroundColor: c })}
-                    className={`px-2 py-0.5 rounded text-[11px] border ${
+                    title={c === 'transparent' ? 'Transparent' : c}
+                    className={`h-7 min-w-[36px] px-2 rounded text-[11px] border flex items-center justify-center ${
                       mergeCropConfig.backgroundColor === c
-                        ? 'bg-blue-600/30 border-blue-400 text-white'
-                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                        ? 'bg-blue-600/30 border-blue-400'
+                        : 'bg-slate-800 border-slate-700'
                     }`}
                   >
-                    {c === 'transparent' ? 'Transp' : c}
+                    {c === 'transparent' ? (
+                      <span className="text-slate-300">Transp</span>
+                    ) : (
+                      <span
+                        className="w-4 h-4 rounded-sm border border-slate-500/60"
+                        style={{ backgroundColor: c }}
+                      />
+                    )}
                   </button>
                 ))}
               </div>
@@ -1345,16 +1353,17 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
               <option value="fix-a">Keep Image A Fixed While Moving Image B</option>
             </select>
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <label className="flex items-center gap-1.5 cursor-pointer">
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <label className="p-2 rounded-lg bg-slate-800/60 border border-slate-700/80 flex items-center justify-between cursor-pointer">
+                <span>Snap Guides</span>
                 <input
                   type="checkbox"
                   checked={mergeCropConfig.enableSnap}
                   onChange={(e) => updateMergeConfig({ enableSnap: e.target.checked })}
                 />
-                <span>Snap Guides</span>
               </label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
+              <label className="p-2 rounded-lg bg-slate-800/60 border border-slate-700/80 flex items-center justify-between cursor-pointer">
+                <span>Difference Blend</span>
                 <input
                   type="checkbox"
                   checked={mergeCropConfig.differencePreview}
@@ -1362,7 +1371,6 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
                     updateMergeConfig({ differencePreview: e.target.checked })
                   }
                 />
-                <span>Difference Blend</span>
               </label>
             </div>
           </div>
@@ -1373,7 +1381,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
               <span className="font-semibold text-purple-300">
                 Image B Controls (Secondary)
               </span>
-              <label className="flex items-center gap-1 text-[11px] text-slate-400">
+              <label className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-slate-800/60 border border-slate-700/80 text-[11px] text-slate-300 cursor-pointer">
+                <span>Lock B</span>
                 <input
                   type="checkbox"
                   checked={mergeCropConfig.transformB.locked}
@@ -1381,30 +1390,29 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
                     updateMergeTransformB({ locked: e.target.checked })
                   }
                 />
-                <span>Lock B</span>
               </label>
             </div>
 
             <div className="grid grid-cols-3 gap-1">
               {(
                 [
-                  { cmd: 'align-left', label: 'Align Left' },
+                  { cmd: 'align-left', label: 'Left' },
                   { cmd: 'center-h', label: 'Center H' },
-                  { cmd: 'align-right', label: 'Align Right' },
-                  { cmd: 'align-top', label: 'Align Top' },
+                  { cmd: 'align-right', label: 'Right' },
+                  { cmd: 'align-top', label: 'Top' },
                   { cmd: 'center-v', label: 'Center V' },
-                  { cmd: 'align-bottom', label: 'Align Bottom' },
+                  { cmd: 'align-bottom', label: 'Bottom' },
                   { cmd: 'match-width', label: 'Match W' },
                   { cmd: 'match-height', label: 'Match H' },
                   { cmd: 'fit-inside', label: 'Fit Frame' },
                   { cmd: 'fill-frame', label: 'Fill Frame' },
-                  { cmd: 'reset', label: 'Reset 100%' },
+                  { cmd: 'reset', label: 'Reset' },
                 ] as const
               ).map((btn) => (
                 <button
                   key={btn.cmd}
                   onClick={() => alignMergeImage('B', btn.cmd)}
-                  className="py-1 px-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700/80"
+                  className={`${isMobileSheet ? 'py-1.5' : 'py-1'} px-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700/80`}
                 >
                   {btn.label}
                 </button>
@@ -1420,7 +1428,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
                   onChange={(e) =>
                     updateMergeTransformB({ x: Number(e.target.value) }, true)
                   }
-                  className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 font-mono"
+                  className={`w-full px-2 ${isMobileSheet ? 'py-1.5' : 'py-1'} rounded bg-slate-800 border border-slate-700 font-mono`}
                 />
               </label>
               <label className="space-y-0.5">
@@ -1431,7 +1439,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
                   onChange={(e) =>
                     updateMergeTransformB({ y: Number(e.target.value) }, true)
                   }
-                  className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 font-mono"
+                  className={`w-full px-2 ${isMobileSheet ? 'py-1.5' : 'py-1'} rounded bg-slate-800 border border-slate-700 font-mono`}
                 />
               </label>
               <label className="space-y-0.5">
@@ -1443,7 +1451,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
                   onChange={(e) =>
                     updateMergeTransformB({ width: Number(e.target.value) }, true)
                   }
-                  className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 font-mono"
+                  className={`w-full px-2 ${isMobileSheet ? 'py-1.5' : 'py-1'} rounded bg-slate-800 border border-slate-700 font-mono`}
                 />
               </label>
               <label className="space-y-0.5">
@@ -1455,7 +1463,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
                   onChange={(e) =>
                     updateMergeTransformB({ height: Number(e.target.value) }, true)
                   }
-                  className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 font-mono"
+                  className={`w-full px-2 ${isMobileSheet ? 'py-1.5' : 'py-1'} rounded bg-slate-800 border border-slate-700 font-mono`}
                 />
               </label>
             </div>
@@ -1503,12 +1511,6 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
               <span className="font-semibold text-emerald-300">
                 Image A Controls (Base Frame)
               </span>
-              <button
-                onClick={() => alignMergeImage('A', 'reset')}
-                className="text-[11px] text-blue-400 hover:underline"
-              >
-                Restore Position
-              </button>
             </div>
             <div className="grid grid-cols-3 gap-1">
               {(
@@ -1519,12 +1521,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
                   { cmd: 'align-top', label: 'Top' },
                   { cmd: 'center-v', label: 'Center V' },
                   { cmd: 'align-bottom', label: 'Bottom' },
+                  { cmd: 'reset', label: 'Reset' },
                 ] as const
               ).map((b) => (
                 <button
                   key={b.cmd}
                   onClick={() => alignMergeImage('A', b.cmd)}
-                  className="py-1 px-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px]"
+                  className={`${isMobileSheet ? 'py-1.5' : 'py-1'} px-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700/80`}
                 >
                   {b.label}
                 </button>

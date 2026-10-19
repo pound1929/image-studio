@@ -64,11 +64,14 @@ export const CentralWorkspace: React.FC = () => {
   const originalCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [draggingState, setDraggingState] = useState<{
-    mode: 'layer' | 'merge-A' | 'merge-B' | 'brush' | null;
+    mode: 'layer' | 'merge-A' | 'merge-B' | 'merge-B-resize' | 'brush' | null;
     startX: number;
     startY: number;
     initialX: number;
     initialY: number;
+    initialW?: number;
+    initialH?: number;
+    corner?: 'tl' | 'tr' | 'bl' | 'br';
     brushPoints?: Array<{ x: number; y: number }>;
   }>({ mode: null, startX: 0, startY: 0, initialX: 0, initialY: 0 });
 
@@ -293,7 +296,7 @@ export const CentralWorkspace: React.FC = () => {
           ctx.fillRect(0, 0, 24, dims.canvasHeight);
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
           ctx.fillStyle = '#94a3b8';
-          ctx.font = '10px monospace';
+          ctx.font = `${Math.round(10 / zoom)}px monospace`;
           for (let rx = 0; rx <= dims.canvasWidth; rx += 100) {
             ctx.beginPath();
             ctx.moveTo(rx, 12);
@@ -326,16 +329,17 @@ export const CentralWorkspace: React.FC = () => {
 
         // Image A outline
         const tA = mergeCropConfig.transformA;
+        const labelPx = Math.round(13 / zoom);
         ctx.save();
         ctx.strokeStyle = '#10b981';
         ctx.lineWidth = 2;
         ctx.strokeRect(tA.x, tA.y, tA.width, tA.height);
         ctx.fillStyle = '#10b981';
-        ctx.font = 'bold 13px sans-serif';
-        ctx.fillText(`Image A (${tA.width}×${tA.height})`, tA.x + 6, Math.max(16, tA.y - 6));
+        ctx.font = `bold ${labelPx}px sans-serif`;
+        ctx.fillText(`Image A (${tA.width}×${tA.height})`, tA.x + 6 / zoom, Math.max(16 / zoom, tA.y - 6 / zoom));
         ctx.restore();
 
-        // Image B outline
+        // Image B outline + corner resize handles
         if (assetB) {
           const tB = mergeCropConfig.transformB;
           ctx.save();
@@ -343,8 +347,24 @@ export const CentralWorkspace: React.FC = () => {
           ctx.lineWidth = 2.5;
           ctx.strokeRect(tB.x, tB.y, tB.width, tB.height);
           ctx.fillStyle = '#a855f7';
-          ctx.font = 'bold 13px sans-serif';
-          ctx.fillText(`Image B (${tB.width}×${tB.height})`, tB.x + 6, Math.max(16, tB.y - 6));
+          ctx.font = `bold ${labelPx}px sans-serif`;
+          ctx.fillText(`Image B (${tB.width}×${tB.height})`, tB.x + 6 / zoom, Math.max(16 / zoom, tB.y - 6 / zoom));
+
+          if (!tB.locked) {
+            const hs = 10 / zoom;
+            ctx.fillStyle = '#a855f7';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(1, 1.5 / zoom);
+            for (const [hx, hy] of [
+              [tB.x, tB.y],
+              [tB.x + tB.width, tB.y],
+              [tB.x, tB.y + tB.height],
+              [tB.x + tB.width, tB.y + tB.height],
+            ]) {
+              ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+              ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
+            }
+          }
           ctx.restore();
         }
 
@@ -414,6 +434,7 @@ export const CentralWorkspace: React.FC = () => {
     snapGuides,
     assetsMap,
     logicalDimensions.w,
+    zoom,
   ]);
 
   const clientToCanvasCoords = (clientX: number, clientY: number) => {
@@ -458,6 +479,32 @@ export const CentralWorkspace: React.FC = () => {
       const tB = mergeCropConfig.transformB;
       const tA = mergeCropConfig.transformA;
 
+      // Corner resize handles win over the inside-drag test (constant screen-size hit area)
+      if (!tB.locked && assetB) {
+        const hitR = 14 / zoom;
+        const corners: Array<['tl' | 'tr' | 'bl' | 'br', number, number]> = [
+          ['tl', tB.x, tB.y],
+          ['tr', tB.x + tB.width, tB.y],
+          ['bl', tB.x, tB.y + tB.height],
+          ['br', tB.x + tB.width, tB.y + tB.height],
+        ];
+        const hit = corners.find(([, cx, cy]) => Math.abs(pt.x - cx) <= hitR && Math.abs(pt.y - cy) <= hitR);
+        if (hit) {
+          useStudioStore.getState().pushUndoSnapshot();
+          setDraggingState({
+            mode: 'merge-B-resize',
+            corner: hit[0],
+            startX: pt.x,
+            startY: pt.y,
+            initialX: tB.x,
+            initialY: tB.y,
+            initialW: tB.width,
+            initialH: tB.height,
+          });
+          return;
+        }
+      }
+
       const insideB =
         !tB.locked &&
         pt.x >= tB.x &&
@@ -466,6 +513,7 @@ export const CentralWorkspace: React.FC = () => {
         pt.y <= tB.y + tB.height;
 
       if (insideB) {
+        useStudioStore.getState().pushUndoSnapshot();
         setDraggingState({
           mode: 'merge-B',
           startX: pt.x,
@@ -485,6 +533,7 @@ export const CentralWorkspace: React.FC = () => {
         pt.y <= tA.y + tA.height;
 
       if (insideA) {
+        useStudioStore.getState().pushUndoSnapshot();
         setDraggingState({
           mode: 'merge-A',
           startX: pt.x,
@@ -562,11 +611,71 @@ export const CentralWorkspace: React.FC = () => {
         setSnapGuides({ x: snap.snappedXGuide, y: snap.snappedYGuide });
       }
       updateMergeTransformB({ x: nextX, y: nextY });
+    } else if (draggingState.mode === 'merge-B-resize' && draggingState.corner) {
+      const tB = mergeCropConfig.transformB;
+      const iW = draggingState.initialW ?? tB.width;
+      const iH = draggingState.initialH ?? tB.height;
+      const iX = draggingState.initialX;
+      const iY = draggingState.initialY;
+      let x = iX;
+      let y = iY;
+      let w = iW;
+      let h = iH;
+
+      if (draggingState.corner.includes('r')) {
+        w = iW + dx;
+      } else {
+        w = iW - dx;
+        x = iX + dx;
+      }
+      if (draggingState.corner.includes('b')) {
+        h = iH + dy;
+      } else {
+        h = iH - dy;
+        y = iY + dy;
+      }
+
+      if (tB.preserveAspectRatio && iW > 0 && iH > 0) {
+        const aspect = iW / iH;
+        if (Math.abs(w / iW - 1) >= Math.abs(h / iH - 1)) {
+          h = w / aspect;
+        } else {
+          w = h * aspect;
+        }
+        // Keep the anchored corner fixed under aspect correction
+        if (draggingState.corner.includes('l')) x = iX + iW - w;
+        if (draggingState.corner.includes('t')) y = iY + iH - h;
+      }
+
+      w = Math.max(8, Math.round(w));
+      h = Math.max(8, Math.round(h));
+      updateMergeTransformB({ x: Math.round(x), y: Math.round(y), width: w, height: h });
     } else if (draggingState.mode === 'merge-A') {
-      updateMergeTransformA({
-        x: draggingState.initialX + dx,
-        y: draggingState.initialY + dy,
-      });
+      let nextX = draggingState.initialX + dx;
+      let nextY = draggingState.initialY + dy;
+      if (mergeCropConfig.enableSnap && assetA) {
+        const dims = computeExpandedCanvasDimensions(
+          assetA.width,
+          assetA.height,
+          mergeCropConfig.padding
+        );
+        const tA = mergeCropConfig.transformA;
+        const tB = mergeCropConfig.transformB;
+        const snap = computeSnappedPosition(
+          nextX,
+          nextY,
+          tA.width,
+          tA.height,
+          dims.canvasWidth,
+          dims.canvasHeight,
+          { x: tB.x, y: tB.y, width: tB.width, height: tB.height },
+          10
+        );
+        nextX = snap.x;
+        nextY = snap.y;
+        setSnapGuides({ x: snap.snappedXGuide, y: snap.snappedYGuide });
+      }
+      updateMergeTransformA({ x: nextX, y: nextY });
     }
   };
 
@@ -619,8 +728,11 @@ export const CentralWorkspace: React.FC = () => {
           </div>
 
           {activeCropSubMode === 'merge' && (
-            <div className="text-[11px] text-slate-400 hidden xl:block truncate">
-              Drag Image B directly or use Arrow Keys (Shift+Arrow = 10×)
+            <div className="text-[11px] text-slate-400 truncate">
+              <span className="hidden lg:inline">
+                Drag Image B or its corner handles — Arrow Keys nudge (Shift = 10×)
+              </span>
+              <span className="lg:hidden">Drag B or its corners to align</span>
             </div>
           )}
         </div>

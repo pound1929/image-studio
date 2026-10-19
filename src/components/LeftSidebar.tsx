@@ -165,7 +165,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     className={`flex-1 text-[11px] ${isMobileSheet ? 'py-2' : 'py-1'} rounded font-medium flex items-center justify-center gap-1 transition ${
                       isMergeA
                         ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                        : 'bg-emerald-950/40 hover:bg-emerald-900/40 text-emerald-300 border border-emerald-800/50'
                     }`}
                   >
                     <Frame className="w-3 h-3" />
@@ -179,7 +179,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     className={`flex-1 text-[11px] ${isMobileSheet ? 'py-2' : 'py-1'} rounded font-medium flex items-center justify-center gap-1 transition ${
                       isMergeB
                         ? 'bg-purple-600 text-white'
-                        : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                        : 'bg-purple-950/40 hover:bg-purple-900/40 text-purple-300 border border-purple-800/50'
                     }`}
                   >
                     <Layers className="w-3 h-3" />

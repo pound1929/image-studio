@@ -1276,6 +1276,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   nudgeMergeImage: (target, dx, dy) => {
     const st = get();
     const cfg = st.mergeCropConfig;
+    st.pushUndoSnapshot();
     const step = cfg.stepIncrement || 1;
     if (target === 'A' && !cfg.transformA.locked && cfg.referenceMode !== 'fix-a') {
       set({

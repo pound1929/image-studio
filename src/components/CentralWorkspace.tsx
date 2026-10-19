@@ -21,6 +21,7 @@ import {
 } from '../modules/merge-crop';
 import { DEFAULT_ADJUSTMENTS } from '../modules/smart-adjustments';
 import { createFallbackDetection } from '../modules/document-detection';
+import type { MergeImageTransform } from '../types/studio';
 
 export const CentralWorkspace: React.FC = () => {
   const {
@@ -64,11 +65,15 @@ export const CentralWorkspace: React.FC = () => {
   const originalCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [draggingState, setDraggingState] = useState<{
-    mode: 'layer' | 'merge-A' | 'merge-B' | 'brush' | null;
+    mode: 'layer' | 'merge-A' | 'merge-B' | 'merge-resize' | 'brush' | null;
     startX: number;
     startY: number;
     initialX: number;
     initialY: number;
+    initialW?: number;
+    initialH?: number;
+    target?: 'A' | 'B';
+    corner?: 'tl' | 'tr' | 'bl' | 'br';
     brushPoints?: Array<{ x: number; y: number }>;
   }>({ mode: null, startX: 0, startY: 0, initialX: 0, initialY: 0 });
 
@@ -331,6 +336,33 @@ export const CentralWorkspace: React.FC = () => {
           ctx.restore();
         }
 
+        // Corner resize handles (~7 preview px)
+        const hs = Math.max(5, 7 / oScale);
+        const drawCornerHandles = (t: MergeImageTransform, color: string) => {
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5 / oScale;
+          for (const [hx, hy] of [
+            [t.x, t.y],
+            [t.x + t.width, t.y],
+            [t.x, t.y + t.height],
+            [t.x + t.width, t.y + t.height],
+          ] as Array<[number, number]>) {
+            ctx.beginPath();
+            ctx.rect(hx - hs / 2, hy - hs / 2, hs, hs);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        };
+        if (!tA.locked && mergeCropConfig.referenceMode !== 'fix-a') {
+          drawCornerHandles(tA, '#10b981');
+        }
+        if (assetB && !mergeCropConfig.transformB.locked) {
+          drawCornerHandles(mergeCropConfig.transformB, '#a855f7');
+        }
+
         // Active snap guide lines
         if (snapGuides.x !== null) {
           ctx.save();
@@ -443,6 +475,60 @@ export const CentralWorkspace: React.FC = () => {
       const tB = mergeCropConfig.transformB;
       const tA = mergeCropConfig.transformA;
 
+      // Corner resize handles (checked before move hit-tests)
+      const canvasEl = mainCanvasRef.current;
+      const cRect = canvasEl?.getBoundingClientRect();
+      const grabRadius = cRect
+        ? Math.max(8, (14 * logicalDimensions.w) / Math.max(1, cRect.width))
+        : 14;
+      const hitCorner = (t: MergeImageTransform): 'tl' | 'tr' | 'bl' | 'br' | null => {
+        const corners: Array<['tl' | 'tr' | 'bl' | 'br', number, number]> = [
+          ['tl', t.x, t.y],
+          ['tr', t.x + t.width, t.y],
+          ['bl', t.x, t.y + t.height],
+          ['br', t.x + t.width, t.y + t.height],
+        ];
+        for (const [c, cx, cy] of corners) {
+          if (Math.hypot(pt.x - cx, pt.y - cy) <= grabRadius) return c;
+        }
+        return null;
+      };
+
+      if (!tB.locked) {
+        const c = hitCorner(tB);
+        if (c) {
+          setDraggingState({
+            mode: 'merge-resize',
+            target: 'B',
+            corner: c,
+            startX: pt.x,
+            startY: pt.y,
+            initialX: tB.x,
+            initialY: tB.y,
+            initialW: tB.width,
+            initialH: tB.height,
+          });
+          return;
+        }
+      }
+      if (!tA.locked && mergeCropConfig.referenceMode !== 'fix-a') {
+        const c = hitCorner(tA);
+        if (c) {
+          setDraggingState({
+            mode: 'merge-resize',
+            target: 'A',
+            corner: c,
+            startX: pt.x,
+            startY: pt.y,
+            initialX: tA.x,
+            initialY: tA.y,
+            initialW: tA.width,
+            initialH: tA.height,
+          });
+          return;
+        }
+      }
+
       const insideB =
         !tB.locked &&
         pt.x >= tB.x &&
@@ -486,6 +572,49 @@ export const CentralWorkspace: React.FC = () => {
     const pt = clientToCanvasCoords(clientX, clientY);
     const dx = pt.x - draggingState.startX;
     const dy = pt.y - draggingState.startY;
+
+    if (draggingState.mode === 'merge-resize' && draggingState.target && draggingState.corner) {
+      const t =
+        draggingState.target === 'A' ? mergeCropConfig.transformA : mergeCropConfig.transformB;
+      const asset = draggingState.target === 'A' ? assetA : assetB;
+      const initW = draggingState.initialW || t.width;
+      const initH = draggingState.initialH || t.height;
+      // Anchor = corner opposite the one being dragged
+      const anchoredRight = draggingState.corner === 'tl' || draggingState.corner === 'bl';
+      const anchoredBottom = draggingState.corner === 'tl' || draggingState.corner === 'tr';
+      const anchorX = anchoredRight ? draggingState.initialX + initW : draggingState.initialX;
+      const anchorY = anchoredBottom ? draggingState.initialY + initH : draggingState.initialY;
+
+      let w: number;
+      let h: number;
+      if (t.preserveAspectRatio) {
+        // Scale proportionally to how far the corner is dragged from the anchor
+        const startCornerX = anchoredRight
+          ? draggingState.initialX
+          : draggingState.initialX + initW;
+        const startCornerY = anchoredBottom
+          ? draggingState.initialY
+          : draggingState.initialY + initH;
+        const d0 = Math.max(1, Math.hypot(startCornerX - anchorX, startCornerY - anchorY));
+        const s = Math.max(0.02, Math.hypot(pt.x - anchorX, pt.y - anchorY) / d0);
+        w = Math.max(8, Math.round(initW * s));
+        h = Math.max(8, Math.round(initH * s));
+      } else {
+        w = Math.max(8, Math.round(Math.abs(pt.x - anchorX)));
+        h = Math.max(8, Math.round(Math.abs(pt.y - anchorY)));
+      }
+
+      const patch = {
+        x: anchoredRight ? Math.round(anchorX - w) : Math.round(anchorX),
+        y: anchoredBottom ? Math.round(anchorY - h) : Math.round(anchorY),
+        width: w,
+        height: h,
+        scale: asset ? Number((w / asset.width).toFixed(4)) : t.scale,
+      };
+      if (draggingState.target === 'A') updateMergeTransformA(patch);
+      else updateMergeTransformB(patch);
+      return;
+    }
 
     if (draggingState.mode === 'brush' && draggingState.brushPoints) {
       setDraggingState({
@@ -605,7 +734,7 @@ export const CentralWorkspace: React.FC = () => {
 
           {activeCropSubMode === 'merge' && (
             <div className="text-[11px] text-slate-400 hidden xl:block truncate">
-              Drag Image B directly or use Arrow Keys (Shift+Arrow = 10×)
+              Drag images to move • drag corners to resize • Arrow Keys nudge (Shift = 10×)
             </div>
           )}
         </div>

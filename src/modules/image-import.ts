@@ -2,10 +2,32 @@ import { SourceImageAsset } from '../types/studio';
 
 const ALLOWED_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp', 'image/svg+xml'];
 const MAX_DIMENSION = 16384; // Safe browser canvas limit
+const THUMBNAIL_MAX_DIMENSION = 128; // preview thumbnails in sidebars
+
+/**
+ * Generates a small thumbnail data URL from a decoded image.
+ * The full-resolution data URL is never retained on the asset — only the
+ * HTMLImageElement — so each image lives once in memory.
+ */
+export function createThumbnailUrl(
+  source: CanvasImageSource,
+  width: number,
+  height: number
+): string {
+  const scale = Math.min(1, THUMBNAIL_MAX_DIMENSION / Math.max(width, height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png');
+}
 
 /**
  * Decodes and validates an uploaded File or Blob into a high-resolution SourceImageAsset.
- * Preserves the original source dataUrl and HTMLImageElement without re-encoding or compression.
+ * Keeps the full-resolution HTMLImageElement for rendering plus a small
+ * thumbnailUrl for previews; the source data URL is not retained.
  */
 export async function decodeImageFile(file: File): Promise<SourceImageAsset> {
   if (!file || file.size === 0) {
@@ -42,7 +64,7 @@ export async function decodeImageFile(file: File): Promise<SourceImageAsset> {
     fileSize: file.size,
     width: img.naturalWidth,
     height: img.naturalHeight,
-    dataUrl,
+    thumbnailUrl: createThumbnailUrl(img, img.naturalWidth, img.naturalHeight),
     element: img,
     createdAt: Date.now(),
   };
@@ -51,7 +73,8 @@ export async function decodeImageFile(file: File): Promise<SourceImageAsset> {
 export function loadImageElement(dataUrl: string, label = 'image'): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    // data: URLs don't support CORS mode — setting it logs net::ERR_INVALID_URL
+    if (!dataUrl.startsWith('data:')) img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`Failed to decode image data for "${label}". The file may be corrupted.`));
     img.src = dataUrl;
@@ -133,7 +156,7 @@ export async function createBuiltInSampleAssets(): Promise<SourceImageAsset[]> {
       fileSize: Math.round(dataUrlA.length * 0.75),
       width: 1200,
       height: 800,
-      dataUrl: dataUrlA,
+      thumbnailUrl: createThumbnailUrl(canvasA, canvasA.width, canvasA.height),
       element: imgA,
       createdAt: Date.now() - 2000,
     });
@@ -203,7 +226,7 @@ export async function createBuiltInSampleAssets(): Promise<SourceImageAsset[]> {
       fileSize: Math.round(dataUrlB.length * 0.75),
       width: 900,
       height: 1100,
-      dataUrl: dataUrlB,
+      thumbnailUrl: createThumbnailUrl(canvasB, canvasB.width, canvasB.height),
       element: imgB,
       createdAt: Date.now() - 1000,
     });
@@ -241,7 +264,7 @@ export async function createBuiltInSampleAssets(): Promise<SourceImageAsset[]> {
       fileSize: Math.round(dataUrlC.length * 0.75),
       width: 640,
       height: 480,
-      dataUrl: dataUrlC,
+      thumbnailUrl: createThumbnailUrl(canvasC, canvasC.width, canvasC.height),
       element: imgC,
       createdAt: Date.now(),
     });

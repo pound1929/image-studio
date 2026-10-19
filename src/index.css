@@ -33,3 +33,40 @@
 input[type="range"] {
   accent-color: #3b82f6;
 }
+
+/* Motion polish — every animation is gated behind prefers-reduced-motion */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes is-fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .anim-fade-up { animation: is-fade-up 0.28s ease-out both; }
+  .anim-stagger > * { animation: is-fade-up 0.28s ease-out both; }
+  .anim-stagger > *:nth-child(2) { animation-delay: 30ms; }
+  .anim-stagger > *:nth-child(3) { animation-delay: 60ms; }
+  .anim-stagger > *:nth-child(4) { animation-delay: 90ms; }
+  .anim-stagger > *:nth-child(5) { animation-delay: 120ms; }
+  .anim-stagger > *:nth-child(n+6) { animation-delay: 150ms; }
+  .anim-hover-lift { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+  .anim-hover-lift:hover { transform: translateY(-1px); }
+  @keyframes is-pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); }
+    70% { box-shadow: 0 0 0 9px rgba(59, 130, 246, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+  }
+  .anim-cta-pulse { animation: is-pulse-ring 2.2s ease-out infinite; }
+  @keyframes is-shimmer {
+    from { background-position: -200px 0; }
+    to { background-position: 200px 0; }
+  }
+  .anim-shimmer {
+    background-image: linear-gradient(
+      90deg,
+      rgba(148, 163, 184, 0.08) 25%,
+      rgba(148, 163, 184, 0.2) 37%,
+      rgba(148, 163, 184, 0.08) 63%
+    );
+    background-size: 400px 100%;
+    animation: is-shimmer 1.4s linear infinite;
+  }
+}

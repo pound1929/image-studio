@@ -213,7 +213,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenExportModal}
-          className="flex items-center gap-1.5 px-2.5 md:px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-sm transition"
+          className="flex items-center gap-1.5 px-2.5 md:px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-sm transition anim-cta-pulse anim-hover-lift"
           title="Export High-Resolution Output or Batch ZIP"
         >
           <Download className="w-3.5 h-3.5" />

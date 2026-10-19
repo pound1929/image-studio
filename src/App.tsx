@@ -195,7 +195,7 @@ export function App() {
       <div className="flex-1 min-h-0 flex overflow-hidden relative">
         {/* Desktop Left Sidebar */}
         {showLeftPanel && (
-          <div className="hidden md:flex h-full shrink-0">
+          <div className="hidden md:flex h-full shrink-0 anim-fade-up">
             <LeftSidebar onOpenFilesClick={() => fileInputRef.current?.click()} />
           </div>
         )}
@@ -205,7 +205,7 @@ export function App() {
 
         {/* Desktop Right Inspector */}
         {showRightPanel && (
-          <div className="hidden md:flex h-full shrink-0">
+          <div className="hidden md:flex h-full shrink-0 anim-fade-up">
             <RightInspector />
           </div>
         )}
@@ -217,7 +217,7 @@ export function App() {
               className="flex-1"
               onClick={() => setMobileSheet('none')}
             />
-            <div className="h-[68dvh] bg-slate-900 border-t border-slate-700 rounded-t-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div className="h-[68dvh] bg-slate-900 border-t border-slate-700 rounded-t-2xl shadow-2xl flex flex-col overflow-hidden anim-fade-up">
               <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/80 shrink-0">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-blue-500" />

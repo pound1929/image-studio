@@ -202,6 +202,73 @@ interface StudioState {
   revertProjectToOriginal: () => void;
 }
 
+// Off-main-thread smart-doc detection. Falls back to synchronous detection
+// when workers are unavailable (tests, older browsers).
+let detectionWorker: Worker | null = null;
+let detectionRequestSeq = 0;
+const pendingDetections = new Map<number, (result: SmartDocDetectionResult | null) => void>();
+
+function getDetectionWorker(): Worker | null {
+  if (typeof Worker === 'undefined') return null;
+  if (!detectionWorker) {
+    detectionWorker = new Worker(
+      new URL('../workers/image-analysis.worker.ts', import.meta.url),
+      { type: 'module' }
+    );
+    detectionWorker.onmessage = (e: MessageEvent) => {
+      const { requestId, result, error } = e.data;
+      const resolve = pendingDetections.get(requestId);
+      pendingDetections.delete(requestId);
+      resolve?.(error ? null : result);
+    };
+    detectionWorker.onerror = () => {
+      // Mark worker dead; queued requests get sync fallback
+      const pending = [...pendingDetections.values()];
+      pendingDetections.clear();
+      pending.forEach((resolve) => resolve(null));
+    };
+  }
+  return detectionWorker;
+}
+
+function detectInWorker(
+  imgData: ImageData,
+  assetId: string
+): Promise<SmartDocDetectionResult | null> {
+  const worker = getDetectionWorker();
+  if (!worker) return Promise.resolve(null);
+  const requestId = ++detectionRequestSeq;
+  // Copy the buffer so the original stays usable for the sync fallback
+  const buffer = imgData.data.slice().buffer;
+  return new Promise((resolve) => {
+    pendingDetections.set(requestId, resolve);
+    worker.postMessage(
+      { requestId, assetId, width: imgData.width, height: imgData.height, buffer },
+      [buffer]
+    );
+  });
+}
+
+// Debounced session persistence: rapid setter calls (slider ticks, drag
+// frames) coalesce into a single IndexedDB write, flushed when the page hides.
+const PERSIST_DEBOUNCE_MS = 450;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingPersist: (() => void) | null = null;
+
+if (typeof window !== 'undefined') {
+  const flushPersist = () => {
+    if (persistTimer) clearTimeout(persistTimer);
+    persistTimer = null;
+    const fn = pendingPersist;
+    pendingPersist = null;
+    fn?.();
+  };
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPersist();
+  });
+  window.addEventListener('pagehide', flushPersist);
+}
+
 const DEFAULT_MERGE_TEMPLATES: MergeTemplate[] = [
   {
     id: 'tpl-standard-100-50',
@@ -535,9 +602,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       errorMessage: null,
     });
 
-    // Run document detection on newly imported assets in background
+    // Run document detection on newly imported assets, deferred off the
+    // caller's synchronous path (boot/import) so the UI can paint first
     for (const asset of newAssets) {
-      get().runSmartDocDetection(asset.id);
+      const assetId = asset.id;
+      setTimeout(() => get().runSmartDocDetection(assetId), 0);
     }
   },
 
@@ -780,6 +849,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   removeLayer: (id) => {
     const st = get();
+    if (!st.layers.some((l) => l.id === id)) return;
     st.pushUndoSnapshot();
     const remaining = st.layers.filter((l) => l.id !== id);
     set({
@@ -805,21 +875,21 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   rotateActiveContext: (deg) => {
     const st = get();
-    st.pushUndoSnapshot();
     const targetId = st.activeLayerId || st.layers[st.layers.length - 1]?.id;
     if (!targetId) return;
     const layer = st.layers.find((l) => l.id === targetId);
     if (!layer || layer.locked) return;
+    st.pushUndoSnapshot();
     st.updateLayer(targetId, { rotation: (layer.rotation + deg) % 360 });
   },
 
   flipActiveContext: (axis) => {
     const st = get();
-    st.pushUndoSnapshot();
     const targetId = st.activeLayerId || st.layers[st.layers.length - 1]?.id;
     if (!targetId) return;
     const layer = st.layers.find((l) => l.id === targetId);
     if (!layer || layer.locked) return;
+    st.pushUndoSnapshot();
     if (axis === 'h') st.updateLayer(targetId, { flipH: !layer.flipH });
     else st.updateLayer(targetId, { flipV: !layer.flipV });
   },
@@ -1046,12 +1116,27 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       if (!ctx) return;
       ctx.drawImage(asset.element, 0, 0, sw, sh);
       const imgData = ctx.getImageData(0, 0, sw, sh);
-      const res = detectDocumentAndTextRegions(imgData, assetId);
-      set({
-        smartDocResults: {
-          ...get().smartDocResults,
-          [assetId]: res,
-        },
+      void detectInWorker(imgData, assetId).then((workerRes) => {
+        try {
+          const res = workerRes ?? detectDocumentAndTextRegions(imgData, assetId);
+          set({
+            smartDocResults: {
+              ...get().smartDocResults,
+              [assetId]: res,
+            },
+          });
+        } catch (err) {
+          set({
+            smartDocResults: {
+              ...get().smartDocResults,
+              [assetId]: {
+                ...createFallbackDetection(assetId),
+                status: 'error',
+                errorMessage: err instanceof Error ? err.message : 'Detection fallback triggered',
+              },
+            },
+          });
+        }
       });
     } catch (err) {
       set({
@@ -1178,6 +1263,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const aspect = nativeW / nativeH;
       next.height = Math.max(1, Math.round(patch.width / aspect));
       next.scale = Number((next.width / nativeW).toFixed(4));
+    } else if (patch.height !== undefined && next.preserveAspectRatio && patch.width === undefined) {
+      const aspect = nativeW / nativeH;
+      next.width = Math.max(1, Math.round(patch.height * aspect));
+      next.scale = Number((next.width / nativeW).toFixed(4));
     }
     set({
       mergeCropConfig: {
@@ -1219,7 +1308,6 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   alignMergeImage: (target, command) => {
     const st = get();
-    st.pushUndoSnapshot();
     const cfg = st.mergeCropConfig;
     const assetA = st.assets.find((a) => a.id === cfg.imageAId) || st.assets[0];
     const assetB = st.assets.find((a) => a.id === cfg.imageBId) || st.assets[1] || st.assets[0];
@@ -1245,6 +1333,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
     if (target === 'A') {
       if (cfg.transformA.locked) return;
+      st.pushUndoSnapshot();
       const refRect =
         cfg.referenceMode === 'a-to-b'
           ? rectB
@@ -1261,6 +1350,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       set({ mergeCropConfig: { ...cfg, transformA: nextA } });
     } else {
       if (cfg.transformB.locked) return;
+      st.pushUndoSnapshot();
       const refRect = cfg.referenceMode === 'both-to-canvas' ? canvasRect : rectA;
       const nextB = applyMergeAlignment(
         cfg.transformB,
@@ -1419,28 +1509,37 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   persistCurrentSession: () => {
-    const st = get();
-    const { imageAId: _a, imageBId: _b, ...mergeRest } = st.mergeCropConfig;
-    saveLastSession({
-      schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
-      activeMode: st.activeMode,
-      activeCropSubMode: st.activeCropSubMode,
-      theme: st.theme,
-      activePanel: st.activePanel,
-      canvasWidth: st.canvasWidth,
-      canvasHeight: st.canvasHeight,
-      canvasPadding: st.canvasPadding,
-      canvasBackground: st.canvasBackground,
-      adjustments: st.adjustments,
-      linkedConfig: st.linkedConfig,
-      activePresetId: st.activePresetId,
-      customPresets: st.customPresets,
-      batchCropConfig: st.batchCropConfig,
-      mergeCropConfig: mergeRest,
-      mergeTemplates: st.mergeTemplates,
-      exportConfig: st.exportConfig,
-      updatedAt: Date.now(),
-    });
+    pendingPersist = () => {
+      const st = get();
+      const { imageAId: _a, imageBId: _b, ...mergeRest } = st.mergeCropConfig;
+      saveLastSession({
+        schemaVersion: CURRENT_PROFILE_SCHEMA_VERSION,
+        activeMode: st.activeMode,
+        activeCropSubMode: st.activeCropSubMode,
+        theme: st.theme,
+        activePanel: st.activePanel,
+        canvasWidth: st.canvasWidth,
+        canvasHeight: st.canvasHeight,
+        canvasPadding: st.canvasPadding,
+        canvasBackground: st.canvasBackground,
+        adjustments: st.adjustments,
+        linkedConfig: st.linkedConfig,
+        activePresetId: st.activePresetId,
+        customPresets: st.customPresets,
+        batchCropConfig: st.batchCropConfig,
+        mergeCropConfig: mergeRest,
+        mergeTemplates: st.mergeTemplates,
+        exportConfig: st.exportConfig,
+        updatedAt: Date.now(),
+      });
+    };
+    if (persistTimer) clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => {
+      persistTimer = null;
+      const fn = pendingPersist;
+      pendingPersist = null;
+      fn?.();
+    }, PERSIST_DEBOUNCE_MS);
   },
 
   createNamedProfile: async (name, description) => {

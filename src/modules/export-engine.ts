@@ -34,6 +34,11 @@ export function formatFilename(pattern: string, baseName: string, index: number,
   return `${replaced}.${ext}`;
 }
 
+// Single-entry composition caches: preview re-renders usually change only
+// adjustments (slider drags → base reused) or nothing at all (adjusted reused).
+let baseCompCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+let adjustedCompCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+
 /**
  * Renders the Edit / Smart Mode composition at full resolution from original source assets.
  */
@@ -63,11 +68,28 @@ export function renderCompositionToCanvas(
   const outW = exportConfig && !exportConfig.useOriginalDimensions ? Math.max(1, exportConfig.width) : totalW;
   const outH = exportConfig && !exportConfig.useOriginalDimensions ? Math.max(1, exportConfig.height) : totalH;
 
-  const workCanvas = document.createElement('canvas');
-  workCanvas.width = totalW;
-  workCanvas.height = totalH;
-  const ctx = workCanvas.getContext('2d');
-  if (!ctx) return workCanvas;
+  const baseKey = JSON.stringify({
+    w: totalW,
+    h: totalH,
+    pad: canvasPadding,
+    bg: canvasBackground,
+    fmt: exportConfig?.format || '',
+    jbg: exportConfig?.jpegBackgroundColor || '',
+    layers: layers.map((l) => [
+      l.id, l.type, l.visible, l.opacity, l.x, l.y, l.width, l.height, l.rotation,
+      l.flipH, l.flipV, l.fillColor, l.strokeColor, l.strokeWidth, l.text,
+      l.fontSize, l.fontColor, l.fontFamily, l.textAlign, l.isEraser,
+      l.sourceAssetId, l.points?.length || 0,
+    ]),
+  });
+
+  let workCanvas = baseCompCache?.key === baseKey ? baseCompCache.canvas : null;
+  if (!workCanvas) {
+    workCanvas = document.createElement('canvas');
+    workCanvas.width = totalW;
+    workCanvas.height = totalH;
+    const ctx = workCanvas.getContext('2d');
+    if (!ctx) return workCanvas;
 
   // Fill background if opaque or if exporting to JPEG
   if (exportConfig?.format === 'jpeg') {
@@ -148,14 +170,34 @@ export function renderCompositionToCanvas(
     ctx.restore();
   }
 
-  ctx.restore();
+    ctx.restore();
 
-  // Apply non-destructive Smart Mode adjustments
+    baseCompCache = { key: baseKey, canvas: workCanvas };
+  }
+
+  // Apply non-destructive Smart Mode adjustments (on a copy so the cached
+  // base composition stays untouched and reusable)
   const hasAdjustments = Object.values(adjustments).some((v) => v !== 0);
   if (hasAdjustments) {
-    const imgData = ctx.getImageData(0, 0, totalW, totalH);
-    processImageAdjustments(imgData, adjustments, Boolean(maxPreviewDimension && !exportConfig));
-    ctx.putImageData(imgData, 0, 0);
+    const isPreview = Boolean(maxPreviewDimension && !exportConfig);
+    const adjKey = `${baseKey}|adj|${JSON.stringify(adjustments)}|${isPreview ? 1 : 0}`;
+    const cached = adjustedCompCache?.key === adjKey ? adjustedCompCache.canvas : null;
+    if (cached) {
+      workCanvas = cached;
+    } else {
+      const adjusted = document.createElement('canvas');
+      adjusted.width = totalW;
+      adjusted.height = totalH;
+      const actx = adjusted.getContext('2d');
+      if (actx) {
+        actx.drawImage(workCanvas, 0, 0);
+        const imgData = actx.getImageData(0, 0, totalW, totalH);
+        processImageAdjustments(imgData, adjustments, isPreview);
+        actx.putImageData(imgData, 0, 0);
+        workCanvas = adjusted;
+        adjustedCompCache = { key: adjKey, canvas: adjusted };
+      }
+    }
   }
 
   if (outW === totalW && outH === totalH) {
@@ -183,14 +225,20 @@ export function renderMergeCropToCanvas(
   assetB: SourceImageAsset | null,
   config: MergeCropConfig,
   exportFormat?: ExportFormat,
-  jpegBg?: string
+  jpegBg?: string,
+  maxPreviewDimension?: number
 ): HTMLCanvasElement {
   const dims = computeExpandedCanvasDimensions(assetA.width, assetA.height, config.padding);
+  // Preview cap: scale the context so all drawing below stays in logical coordinates
+  const previewScale = maxPreviewDimension
+    ? Math.min(1, maxPreviewDimension / Math.max(dims.canvasWidth, dims.canvasHeight))
+    : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = dims.canvasWidth;
-  canvas.height = dims.canvasHeight;
+  canvas.width = Math.max(1, Math.round(dims.canvasWidth * previewScale));
+  canvas.height = Math.max(1, Math.round(dims.canvasHeight * previewScale));
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
+  if (previewScale !== 1) ctx.scale(previewScale, previewScale);
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';

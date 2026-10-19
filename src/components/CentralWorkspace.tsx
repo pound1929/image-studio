@@ -21,6 +21,7 @@ import {
 } from '../modules/merge-crop';
 import { DEFAULT_ADJUSTMENTS } from '../modules/smart-adjustments';
 import { createFallbackDetection } from '../modules/document-detection';
+import type { MergeImageTransform } from '../types/studio';
 
 export const CentralWorkspace: React.FC = () => {
   const {
@@ -64,11 +65,15 @@ export const CentralWorkspace: React.FC = () => {
   const originalCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [draggingState, setDraggingState] = useState<{
-    mode: 'layer' | 'merge-A' | 'merge-B' | 'brush' | null;
+    mode: 'layer' | 'merge-A' | 'merge-B' | 'merge-resize' | 'brush' | null;
     startX: number;
     startY: number;
     initialX: number;
     initialY: number;
+    initialW?: number;
+    initialH?: number;
+    target?: 'A' | 'B';
+    corner?: 'tl' | 'tr' | 'bl' | 'br';
     brushPoints?: Array<{ x: number; y: number }>;
   }>({ mode: null, startX: 0, startY: 0, initialX: 0, initialY: 0 });
 
@@ -172,10 +177,13 @@ export const CentralWorkspace: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeMode, activeCropSubMode, activeLayerId, layers, nudgeMergeImage, updateLayer]);
 
-  // Render preview to mainCanvasRef (and originalCanvasRef when comparing)
+  // Render preview to mainCanvasRef (and originalCanvasRef when comparing).
+  // Coalesced to one render per animation frame so rapid state changes
+  // (slider ticks, drags) don't queue multiple full compositions per frame.
   useEffect(() => {
-    const canvas = mainCanvasRef.current;
-    if (!canvas) return;
+    const frame = requestAnimationFrame(() => {
+      const canvas = mainCanvasRef.current;
+      if (!canvas) return;
 
     let rendered: HTMLCanvasElement | null = null;
 
@@ -211,7 +219,7 @@ export const CentralWorkspace: React.FC = () => {
       }
     } else if (activeMode === 'crop') {
       if (activeCropSubMode === 'merge' && assetA) {
-        rendered = renderMergeCropToCanvas(assetA, assetB, mergeCropConfig);
+        rendered = renderMergeCropToCanvas(assetA, assetB, mergeCropConfig, undefined, undefined, 480);
       } else if (activeCropSubMode === 'batch' && activeAsset) {
         rendered = renderBatchCropItemToCanvas(activeAsset, batchCropConfig);
       } else if (activeCropSubMode === 'smart-doc' && activeAsset) {
@@ -246,11 +254,14 @@ export const CentralWorkspace: React.FC = () => {
       // Draw Merge Crop overlays (Frame A boundary, Frame B boundary, Center Guides, Snap Guides, Rulers)
       if (activeMode === 'crop' && activeCropSubMode === 'merge' && assetA) {
         const dims = computeExpandedCanvasDimensions(assetA.width, assetA.height, mergeCropConfig.padding);
+        const oScale = canvas.width / Math.max(1, logicalDimensions.w);
+        ctx.save();
+        ctx.scale(oScale, oScale);
 
         if (mergeCropConfig.showGrid || showGridOverlay) {
           ctx.save();
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-          ctx.lineWidth = 1;
+          ctx.lineWidth = 1 / oScale;
           for (let gx = 0; gx < dims.canvasWidth; gx += 100) {
             ctx.beginPath();
             ctx.moveTo(gx, 0);
@@ -273,7 +284,7 @@ export const CentralWorkspace: React.FC = () => {
           ctx.fillRect(0, 0, 24, dims.canvasHeight);
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
           ctx.fillStyle = '#94a3b8';
-          ctx.font = '10px monospace';
+          ctx.font = `${10 / oScale}px monospace`;
           for (let rx = 0; rx <= dims.canvasWidth; rx += 100) {
             ctx.beginPath();
             ctx.moveTo(rx, 12);
@@ -293,8 +304,8 @@ export const CentralWorkspace: React.FC = () => {
         if (mergeCropConfig.showCenterGuides) {
           ctx.save();
           ctx.strokeStyle = 'rgba(59, 130, 246, 0.45)';
-          ctx.setLineDash([6, 6]);
-          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6 / oScale, 6 / oScale]);
+          ctx.lineWidth = 1.5 / oScale;
           ctx.beginPath();
           ctx.moveTo(dims.canvasWidth / 2, 0);
           ctx.lineTo(dims.canvasWidth / 2, dims.canvasHeight);
@@ -308,10 +319,10 @@ export const CentralWorkspace: React.FC = () => {
         const tA = mergeCropConfig.transformA;
         ctx.save();
         ctx.strokeStyle = '#10b981';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2 / oScale;
         ctx.strokeRect(tA.x, tA.y, tA.width, tA.height);
         ctx.fillStyle = '#10b981';
-        ctx.font = 'bold 13px sans-serif';
+        ctx.font = `bold ${13 / oScale}px sans-serif`;
         ctx.fillText(`Image A (${tA.width}×${tA.height})`, tA.x + 6, Math.max(16, tA.y - 6));
         ctx.restore();
 
@@ -320,19 +331,46 @@ export const CentralWorkspace: React.FC = () => {
           const tB = mergeCropConfig.transformB;
           ctx.save();
           ctx.strokeStyle = '#a855f7';
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 2.5 / oScale;
           ctx.strokeRect(tB.x, tB.y, tB.width, tB.height);
           ctx.fillStyle = '#a855f7';
-          ctx.font = 'bold 13px sans-serif';
+          ctx.font = `bold ${13 / oScale}px sans-serif`;
           ctx.fillText(`Image B (${tB.width}×${tB.height})`, tB.x + 6, Math.max(16, tB.y - 6));
           ctx.restore();
+        }
+
+        // Corner resize handles (~7 preview px)
+        const hs = Math.max(5, 7 / oScale);
+        const drawCornerHandles = (t: MergeImageTransform, color: string) => {
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5 / oScale;
+          for (const [hx, hy] of [
+            [t.x, t.y],
+            [t.x + t.width, t.y],
+            [t.x, t.y + t.height],
+            [t.x + t.width, t.y + t.height],
+          ] as Array<[number, number]>) {
+            ctx.beginPath();
+            ctx.rect(hx - hs / 2, hy - hs / 2, hs, hs);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        };
+        if (!tA.locked && mergeCropConfig.referenceMode !== 'fix-a') {
+          drawCornerHandles(tA, '#10b981');
+        }
+        if (assetB && !mergeCropConfig.transformB.locked) {
+          drawCornerHandles(mergeCropConfig.transformB, '#a855f7');
         }
 
         // Active snap guide lines
         if (snapGuides.x !== null) {
           ctx.save();
           ctx.strokeStyle = '#f43f5e';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2 / oScale;
           ctx.beginPath();
           ctx.moveTo(snapGuides.x, 0);
           ctx.lineTo(snapGuides.x, dims.canvasHeight);
@@ -342,13 +380,15 @@ export const CentralWorkspace: React.FC = () => {
         if (snapGuides.y !== null) {
           ctx.save();
           ctx.strokeStyle = '#f43f5e';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2 / oScale;
           ctx.beginPath();
           ctx.moveTo(0, snapGuides.y);
           ctx.lineTo(dims.canvasWidth, snapGuides.y);
           ctx.stroke();
           ctx.restore();
         }
+
+        ctx.restore(); // end oScale
       }
 
       // Draw Edit Mode active layer bounding box
@@ -371,6 +411,8 @@ export const CentralWorkspace: React.FC = () => {
         }
       }
     }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [
     activeMode,
     activeCropSubMode,
@@ -438,6 +480,60 @@ export const CentralWorkspace: React.FC = () => {
       const tB = mergeCropConfig.transformB;
       const tA = mergeCropConfig.transformA;
 
+      // Corner resize handles (checked before move hit-tests)
+      const canvasEl = mainCanvasRef.current;
+      const cRect = canvasEl?.getBoundingClientRect();
+      const grabRadius = cRect
+        ? Math.max(8, (14 * logicalDimensions.w) / Math.max(1, cRect.width))
+        : 14;
+      const hitCorner = (t: MergeImageTransform): 'tl' | 'tr' | 'bl' | 'br' | null => {
+        const corners: Array<['tl' | 'tr' | 'bl' | 'br', number, number]> = [
+          ['tl', t.x, t.y],
+          ['tr', t.x + t.width, t.y],
+          ['bl', t.x, t.y + t.height],
+          ['br', t.x + t.width, t.y + t.height],
+        ];
+        for (const [c, cx, cy] of corners) {
+          if (Math.hypot(pt.x - cx, pt.y - cy) <= grabRadius) return c;
+        }
+        return null;
+      };
+
+      if (!tB.locked) {
+        const c = hitCorner(tB);
+        if (c) {
+          setDraggingState({
+            mode: 'merge-resize',
+            target: 'B',
+            corner: c,
+            startX: pt.x,
+            startY: pt.y,
+            initialX: tB.x,
+            initialY: tB.y,
+            initialW: tB.width,
+            initialH: tB.height,
+          });
+          return;
+        }
+      }
+      if (!tA.locked && mergeCropConfig.referenceMode !== 'fix-a') {
+        const c = hitCorner(tA);
+        if (c) {
+          setDraggingState({
+            mode: 'merge-resize',
+            target: 'A',
+            corner: c,
+            startX: pt.x,
+            startY: pt.y,
+            initialX: tA.x,
+            initialY: tA.y,
+            initialW: tA.width,
+            initialH: tA.height,
+          });
+          return;
+        }
+      }
+
       const insideB =
         !tB.locked &&
         pt.x >= tB.x &&
@@ -481,6 +577,49 @@ export const CentralWorkspace: React.FC = () => {
     const pt = clientToCanvasCoords(clientX, clientY);
     const dx = pt.x - draggingState.startX;
     const dy = pt.y - draggingState.startY;
+
+    if (draggingState.mode === 'merge-resize' && draggingState.target && draggingState.corner) {
+      const t =
+        draggingState.target === 'A' ? mergeCropConfig.transformA : mergeCropConfig.transformB;
+      const asset = draggingState.target === 'A' ? assetA : assetB;
+      const initW = draggingState.initialW || t.width;
+      const initH = draggingState.initialH || t.height;
+      // Anchor = corner opposite the one being dragged
+      const anchoredRight = draggingState.corner === 'tl' || draggingState.corner === 'bl';
+      const anchoredBottom = draggingState.corner === 'tl' || draggingState.corner === 'tr';
+      const anchorX = anchoredRight ? draggingState.initialX + initW : draggingState.initialX;
+      const anchorY = anchoredBottom ? draggingState.initialY + initH : draggingState.initialY;
+
+      let w: number;
+      let h: number;
+      if (t.preserveAspectRatio) {
+        // Scale proportionally to how far the corner is dragged from the anchor
+        const startCornerX = anchoredRight
+          ? draggingState.initialX
+          : draggingState.initialX + initW;
+        const startCornerY = anchoredBottom
+          ? draggingState.initialY
+          : draggingState.initialY + initH;
+        const d0 = Math.max(1, Math.hypot(startCornerX - anchorX, startCornerY - anchorY));
+        const s = Math.max(0.02, Math.hypot(pt.x - anchorX, pt.y - anchorY) / d0);
+        w = Math.max(8, Math.round(initW * s));
+        h = Math.max(8, Math.round(initH * s));
+      } else {
+        w = Math.max(8, Math.round(Math.abs(pt.x - anchorX)));
+        h = Math.max(8, Math.round(Math.abs(pt.y - anchorY)));
+      }
+
+      const patch = {
+        x: anchoredRight ? Math.round(anchorX - w) : Math.round(anchorX),
+        y: anchoredBottom ? Math.round(anchorY - h) : Math.round(anchorY),
+        width: w,
+        height: h,
+        scale: asset ? Number((w / asset.width).toFixed(4)) : t.scale,
+      };
+      if (draggingState.target === 'A') updateMergeTransformA(patch);
+      else updateMergeTransformB(patch);
+      return;
+    }
 
     if (draggingState.mode === 'brush' && draggingState.brushPoints) {
       setDraggingState({
@@ -600,7 +739,7 @@ export const CentralWorkspace: React.FC = () => {
 
           {activeCropSubMode === 'merge' && (
             <div className="text-[11px] text-slate-400 hidden xl:block truncate">
-              Drag Image B directly or use Arrow Keys (Shift+Arrow = 10×)
+              Drag images to move • drag corners to resize • Arrow Keys nudge (Shift = 10×)
             </div>
           )}
         </div>

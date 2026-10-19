@@ -89,7 +89,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </div>
       </div>
 
-      <div className="p-2.5 space-y-2 overflow-y-auto max-h-[48%] border-b border-slate-800">
+      <div className="p-2.5 space-y-2 overflow-y-auto max-h-[48%] border-b border-slate-800 anim-stagger">
         {assets.map((asset) => {
           const isSelected = asset.id === activeAssetId;
           const isBatchChecked = selectedBatchIds.includes(asset.id);
@@ -125,7 +125,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 )}
 
                 <img
-                  src={asset.dataUrl}
+                  src={asset.thumbnailUrl}
                   alt={asset.name}
                   className="w-12 h-12 rounded object-cover bg-slate-950 border border-slate-700 shrink-0"
                 />

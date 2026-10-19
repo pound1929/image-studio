@@ -202,6 +202,53 @@ interface StudioState {
   revertProjectToOriginal: () => void;
 }
 
+// Off-main-thread smart-doc detection. Falls back to synchronous detection
+// when workers are unavailable (tests, older browsers).
+let detectionWorker: Worker | null = null;
+let detectionRequestSeq = 0;
+const pendingDetections = new Map<number, (result: SmartDocDetectionResult | null) => void>();
+
+function getDetectionWorker(): Worker | null {
+  if (typeof Worker === 'undefined') return null;
+  if (!detectionWorker) {
+    detectionWorker = new Worker(
+      new URL('../workers/image-analysis.worker.ts', import.meta.url),
+      { type: 'module' }
+    );
+    detectionWorker.onmessage = (e: MessageEvent) => {
+      const { requestId, result, error } = e.data;
+      const resolve = pendingDetections.get(requestId);
+      pendingDetections.delete(requestId);
+      resolve?.(error ? null : result);
+    };
+    detectionWorker.onerror = () => {
+      // Mark worker dead; queued requests get sync fallback
+      const pending = [...pendingDetections.values()];
+      pendingDetections.clear();
+      pending.forEach((resolve) => resolve(null));
+    };
+  }
+  return detectionWorker;
+}
+
+function detectInWorker(
+  imgData: ImageData,
+  assetId: string
+): Promise<SmartDocDetectionResult | null> {
+  const worker = getDetectionWorker();
+  if (!worker) return Promise.resolve(null);
+  const requestId = ++detectionRequestSeq;
+  // Copy the buffer so the original stays usable for the sync fallback
+  const buffer = imgData.data.slice().buffer;
+  return new Promise((resolve) => {
+    pendingDetections.set(requestId, resolve);
+    worker.postMessage(
+      { requestId, assetId, width: imgData.width, height: imgData.height, buffer },
+      [buffer]
+    );
+  });
+}
+
 // Debounced session persistence: rapid setter calls (slider ticks, drag
 // frames) coalesce into a single IndexedDB write, flushed when the page hides.
 const PERSIST_DEBOUNCE_MS = 450;
@@ -1069,12 +1116,27 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       if (!ctx) return;
       ctx.drawImage(asset.element, 0, 0, sw, sh);
       const imgData = ctx.getImageData(0, 0, sw, sh);
-      const res = detectDocumentAndTextRegions(imgData, assetId);
-      set({
-        smartDocResults: {
-          ...get().smartDocResults,
-          [assetId]: res,
-        },
+      void detectInWorker(imgData, assetId).then((workerRes) => {
+        try {
+          const res = workerRes ?? detectDocumentAndTextRegions(imgData, assetId);
+          set({
+            smartDocResults: {
+              ...get().smartDocResults,
+              [assetId]: res,
+            },
+          });
+        } catch (err) {
+          set({
+            smartDocResults: {
+              ...get().smartDocResults,
+              [assetId]: {
+                ...createFallbackDetection(assetId),
+                status: 'error',
+                errorMessage: err instanceof Error ? err.message : 'Detection fallback triggered',
+              },
+            },
+          });
+        }
       });
     } catch (err) {
       set({

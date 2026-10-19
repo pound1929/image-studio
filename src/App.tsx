@@ -31,6 +31,19 @@ export function App() {
 
   // Mobile bottom sheet state ('none' | 'assets' | 'inspector')
   const [mobileSheet, setMobileSheet] = useState<'none' | 'assets' | 'inspector'>('none');
+  const [sheetDragY, setSheetDragY] = useState(0);
+  const [sheetClosing, setSheetClosing] = useState(false);
+  const sheetTouchY = useRef<number | null>(null);
+
+  const closeMobileSheet = () => {
+    if (sheetClosing) return;
+    setSheetClosing(true);
+    window.setTimeout(() => {
+      setMobileSheet('none');
+      setSheetClosing(false);
+      setSheetDragY(0);
+    }, 180);
+  };
 
   const {
     activeMode,
@@ -212,28 +225,60 @@ export function App() {
 
         {/* Mobile Slide-Up Bottom Sheet Drawer for Assets/Layers or Controls */}
         {mobileSheet !== 'none' && (
-          <div className="md:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex flex-col justify-end">
+          <div className="md:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm flex flex-col justify-end animate-[fade-in_180ms_ease-out]">
             <div
               className="flex-1"
-              onClick={() => setMobileSheet('none')}
+              onClick={closeMobileSheet}
             />
-            <div className="h-[68dvh] bg-slate-900 border-t border-slate-700 rounded-t-2xl shadow-2xl flex flex-col overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/80 shrink-0">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-blue-500" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                    {mobileSheet === 'assets'
-                      ? `Assets (${assets.length}) & Layers (${layers.length})`
-                      : `${activeMode.toUpperCase()} Mode Controls`}
-                  </span>
+            <div
+              key={mobileSheet}
+              className="h-[68dvh] bg-slate-900 border-t border-slate-700 rounded-t-2xl shadow-2xl flex flex-col overflow-hidden animate-[sheet-up_220ms_ease-out] pb-[env(safe-area-inset-bottom)]"
+              style={{
+                transform: sheetClosing ? 'translateY(100%)' : `translateY(${sheetDragY}px)`,
+                transition: sheetTouchY.current === null ? 'transform 180ms ease-out' : 'none',
+              }}
+            >
+              <div
+                className="shrink-0 cursor-grab touch-none"
+                onTouchStart={(e) => {
+                  sheetTouchY.current = e.touches[0].clientY;
+                }}
+                onTouchMove={(e) => {
+                  if (sheetTouchY.current === null) return;
+                  const dy = e.touches[0].clientY - sheetTouchY.current;
+                  setSheetDragY(Math.max(0, dy));
+                }}
+                onTouchEnd={() => {
+                  if (sheetDragY > 80) {
+                    closeMobileSheet();
+                  } else {
+                    setSheetDragY(0);
+                  }
+                  sheetTouchY.current = null;
+                }}
+                onTouchCancel={() => {
+                  setSheetDragY(0);
+                  sheetTouchY.current = null;
+                }}
+              >
+                <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-600" />
+                <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/80">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-blue-500" />
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+                      {mobileSheet === 'assets'
+                        ? `Assets (${assets.length}) & Layers (${layers.length})`
+                        : `${activeMode.toUpperCase()} Mode Controls`}
+                    </span>
+                  </div>
+                  <button
+                    onClick={closeMobileSheet}
+                    className="p-2 -m-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+                    aria-label="Close Drawer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
-                <button
-                  onClick={() => setMobileSheet('none')}
-                  className="p-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
-                  aria-label="Close Drawer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
               </div>
               <div className="flex-1 min-h-0 overflow-hidden">
                 {mobileSheet === 'assets' ? (
@@ -253,11 +298,11 @@ export function App() {
       {/* Dedicated Mobile App Bottom Navigation & Sheet Bar (< md screens) */}
       <nav
         aria-label="Mobile App Navigation"
-        className="md:hidden h-14 border-t border-slate-800 bg-slate-900 px-2 flex items-center justify-around shrink-0 z-30 select-none"
+        className="md:hidden border-t border-slate-800 bg-slate-900 px-2 flex items-center justify-around shrink-0 z-30 select-none h-[calc(3.5rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
         <button
           onClick={() => handleMobileModeSelect('edit')}
-          className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition ${
             activeMode === 'edit' && mobileSheet === 'none'
               ? 'text-blue-400 bg-blue-500/15'
               : 'text-slate-400'
@@ -269,7 +314,7 @@ export function App() {
 
         <button
           onClick={() => handleMobileModeSelect('smart')}
-          className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition ${
             activeMode === 'smart' && mobileSheet === 'none'
               ? 'text-blue-400 bg-blue-500/15'
               : 'text-slate-400'
@@ -281,7 +326,7 @@ export function App() {
 
         <button
           onClick={() => handleMobileModeSelect('crop')}
-          className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition ${
             activeMode === 'crop' && mobileSheet === 'none'
               ? 'text-blue-400 bg-blue-500/15'
               : 'text-slate-400'
@@ -297,7 +342,7 @@ export function App() {
           onClick={() =>
             setMobileSheet((cur) => (cur === 'assets' ? 'none' : 'assets'))
           }
-          className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition ${
             mobileSheet === 'assets'
               ? 'text-emerald-300 bg-emerald-500/20 border border-emerald-500/40'
               : 'text-slate-300'
@@ -311,7 +356,7 @@ export function App() {
           onClick={() =>
             setMobileSheet((cur) => (cur === 'inspector' ? 'none' : 'inspector'))
           }
-          className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition ${
             mobileSheet === 'inspector'
               ? 'text-purple-300 bg-purple-500/20 border border-purple-500/40'
               : 'text-slate-300'

@@ -77,6 +77,13 @@ export const CentralWorkspace: React.FC = () => {
     y: null,
   });
 
+  // Touch gesture state: pinch-to-zoom and two-finger/edge pan on the viewport
+  const gestureRef = useRef<
+    | { type: 'pinch'; d0: number; zoom0: number; midX0: number; midY0: number; sl0: number; st0: number }
+    | { type: 'pan'; x0: number; y0: number; sl0: number; st0: number }
+    | null
+  >(null);
+
   const assetsMap = React.useMemo(() => {
     const map = new Map();
     for (const a of assets) map.set(a.id, a);
@@ -126,6 +133,19 @@ export const CentralWorkspace: React.FC = () => {
     const idealZoom = Math.max(0.12, Math.min(1, Number((Math.min(scaleX, scaleY) * 0.94).toFixed(2))));
     setZoom(idealZoom);
   }, [logicalDimensions.w, logicalDimensions.h, setZoom]);
+
+  // Block iOS Safari's page-level pinch/double-tap zoom gestures over the workspace
+  useEffect(() => {
+    const prevent = (e: Event) => e.preventDefault();
+    document.addEventListener('gesturestart', prevent);
+    document.addEventListener('gesturechange', prevent);
+    document.addEventListener('gestureend', prevent);
+    return () => {
+      document.removeEventListener('gesturestart', prevent);
+      document.removeEventListener('gesturechange', prevent);
+      document.removeEventListener('gestureend', prevent);
+    };
+  }, []);
 
   // Auto-fit when mode, submode, or window resize occurs
   useEffect(() => {
@@ -637,7 +657,51 @@ export const CentralWorkspace: React.FC = () => {
             setZoom(zoom + delta);
           }
         }}
-        className="flex-1 min-h-0 overflow-auto flex items-center justify-center p-3 md:p-6 checkerboard relative"
+        onTouchStart={(e) => {
+          const vp = viewportRef.current;
+          if (!vp) return;
+          if (e.touches.length === 2) {
+            if (draggingState.mode) endPointerInteraction();
+            const [a, b] = [e.touches[0], e.touches[1]];
+            gestureRef.current = {
+              type: 'pinch',
+              d0: Math.max(1, Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY)),
+              zoom0: zoom,
+              midX0: (a.clientX + b.clientX) / 2,
+              midY0: (a.clientY + b.clientY) / 2,
+              sl0: vp.scrollLeft,
+              st0: vp.scrollTop,
+            };
+          } else if (e.touches.length === 1 && e.target !== mainCanvasRef.current) {
+            const t = e.touches[0];
+            gestureRef.current = { type: 'pan', x0: t.clientX, y0: t.clientY, sl0: vp.scrollLeft, st0: vp.scrollTop };
+          }
+        }}
+        onTouchMove={(e) => {
+          const g = gestureRef.current;
+          const vp = viewportRef.current;
+          if (!g || !vp) return;
+          if (g.type === 'pinch' && e.touches.length === 2) {
+            const [a, b] = [e.touches[0], e.touches[1]];
+            const d = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+            setZoom(g.zoom0 * (d / g.d0));
+            const midX = (a.clientX + b.clientX) / 2;
+            const midY = (a.clientY + b.clientY) / 2;
+            vp.scrollLeft = g.sl0 - (midX - g.midX0);
+            vp.scrollTop = g.st0 - (midY - g.midY0);
+          } else if (g.type === 'pan' && e.touches.length === 1) {
+            const t = e.touches[0];
+            vp.scrollLeft = g.sl0 - (t.clientX - g.x0);
+            vp.scrollTop = g.st0 - (t.clientY - g.y0);
+          }
+        }}
+        onTouchEnd={() => {
+          gestureRef.current = null;
+        }}
+        onTouchCancel={() => {
+          gestureRef.current = null;
+        }}
+        className="flex-1 min-h-0 overflow-auto flex items-center justify-center p-3 md:p-6 checkerboard relative touch-none"
       >
         <div className="m-auto flex items-center justify-center">
           {showCompare && (activeMode === 'edit' || activeMode === 'smart') ? (
@@ -719,7 +783,6 @@ export const CentralWorkspace: React.FC = () => {
                 }}
                 onTouchMove={(e) => {
                   if (e.touches.length === 1 && draggingState.mode) {
-                    e.preventDefault();
                     movePointerInteraction(e.touches[0].clientX, e.touches[0].clientY);
                   }
                 }}
@@ -756,7 +819,7 @@ export const CentralWorkspace: React.FC = () => {
                   max={95}
                   value={compareSlider}
                   onChange={(e) => setCompareSlider(Number(e.target.value))}
-                  className="w-24 sm:w-32"
+                  className="w-28 sm:w-36"
                 />
               </div>
             )}
@@ -790,7 +853,7 @@ export const CentralWorkspace: React.FC = () => {
                           x: Number(e.target.value),
                         })
                       }
-                      className="w-20"
+                      className="w-24"
                     />
                   </label>
                   <label className="flex items-center gap-1 text-slate-300">
@@ -808,7 +871,7 @@ export const CentralWorkspace: React.FC = () => {
                           y: Number(e.target.value),
                         })
                       }
-                      className="w-20"
+                      className="w-24"
                     />
                   </label>
                 </>
@@ -848,7 +911,7 @@ export const CentralWorkspace: React.FC = () => {
       </div>
 
       {/* Bottom Status & Zoom Toolbar */}
-      <footer className="h-9 border-t border-slate-800 bg-slate-900 px-2.5 md:px-4 flex items-center justify-between gap-2 text-[11px] md:text-xs text-slate-400 select-none shrink-0">
+      <footer className="h-11 md:h-9 border-t border-slate-800 bg-slate-900 px-2.5 md:px-4 flex items-center justify-between gap-2 text-[11px] md:text-xs text-slate-400 select-none shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <span className="text-slate-300 font-medium truncate">{statusMessage}</span>
           <span className="hidden sm:inline text-blue-400 font-medium whitespace-nowrap">
@@ -861,7 +924,7 @@ export const CentralWorkspace: React.FC = () => {
             onClick={() =>
               useStudioStore.setState((s) => ({ showGridOverlay: !s.showGridOverlay }))
             }
-            className={`p-1 rounded ${
+            className={`h-9 w-9 md:h-auto md:w-auto md:p-1 flex items-center justify-center rounded ${
               showGridOverlay ? 'bg-blue-600/30 text-blue-300' : 'hover:bg-slate-800'
             }`}
             title="Toggle Reference Grid"
@@ -872,7 +935,7 @@ export const CentralWorkspace: React.FC = () => {
             onClick={() =>
               useStudioStore.setState((s) => ({ enableSnapping: !s.enableSnapping }))
             }
-            className={`p-1 rounded ${
+            className={`h-9 w-9 md:h-auto md:w-auto md:p-1 flex items-center justify-center rounded ${
               enableSnapping ? 'bg-blue-600/30 text-blue-300' : 'hover:bg-slate-800'
             }`}
             title="Toggle Edge & Center Snapping"
@@ -884,7 +947,7 @@ export const CentralWorkspace: React.FC = () => {
 
           <button
             onClick={() => setZoom(zoom - 0.12)}
-            className="p-1 rounded hover:bg-slate-800"
+            className="h-9 w-9 md:h-auto md:w-auto md:p-1 flex items-center justify-center rounded hover:bg-slate-800"
             title="Zoom Out"
           >
             <ZoomOut className="w-3.5 h-3.5" />
@@ -894,7 +957,7 @@ export const CentralWorkspace: React.FC = () => {
           </span>
           <button
             onClick={() => setZoom(zoom + 0.12)}
-            className="p-1 rounded hover:bg-slate-800"
+            className="h-9 w-9 md:h-auto md:w-auto md:p-1 flex items-center justify-center rounded hover:bg-slate-800"
             title="Zoom In"
           >
             <ZoomIn className="w-3.5 h-3.5" />
@@ -908,7 +971,7 @@ export const CentralWorkspace: React.FC = () => {
           </button>
           <button
             onClick={fitCanvasToViewport}
-            className="px-1.5 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 flex items-center gap-1 text-[10px]"
+            className="px-2 py-1.5 md:px-1.5 md:py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 flex items-center gap-1 text-[10px]"
             title="Fit Canvas to Current Viewport"
           >
             <Maximize2 className="w-3 h-3" />

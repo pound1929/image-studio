@@ -82,7 +82,7 @@ export interface SourceImageAsset {
   fileSize: number;
   width: number;
   height: number;
-  dataUrl: string;
+  thumbnailUrl: string;
   element?: HTMLImageElement;
   createdAt: number;
 }

@@ -125,7 +125,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 )}
 
                 <img
-                  src={asset.dataUrl}
+                  src={asset.thumbnailUrl}
                   alt={asset.name}
                   className="w-12 h-12 rounded object-cover bg-slate-950 border border-slate-700 shrink-0"
                 />

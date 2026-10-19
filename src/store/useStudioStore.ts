@@ -535,9 +535,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       errorMessage: null,
     });
 
-    // Run document detection on newly imported assets in background
+    // Run document detection on newly imported assets, deferred off the
+    // caller's synchronous path (boot/import) so the UI can paint first
     for (const asset of newAssets) {
-      get().runSmartDocDetection(asset.id);
+      const assetId = asset.id;
+      setTimeout(() => get().runSmartDocDetection(assetId), 0);
     }
   },
 

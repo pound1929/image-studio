@@ -211,7 +211,7 @@ export const CentralWorkspace: React.FC = () => {
       }
     } else if (activeMode === 'crop') {
       if (activeCropSubMode === 'merge' && assetA) {
-        rendered = renderMergeCropToCanvas(assetA, assetB, mergeCropConfig);
+        rendered = renderMergeCropToCanvas(assetA, assetB, mergeCropConfig, undefined, undefined, 480);
       } else if (activeCropSubMode === 'batch' && activeAsset) {
         rendered = renderBatchCropItemToCanvas(activeAsset, batchCropConfig);
       } else if (activeCropSubMode === 'smart-doc' && activeAsset) {
@@ -246,11 +246,14 @@ export const CentralWorkspace: React.FC = () => {
       // Draw Merge Crop overlays (Frame A boundary, Frame B boundary, Center Guides, Snap Guides, Rulers)
       if (activeMode === 'crop' && activeCropSubMode === 'merge' && assetA) {
         const dims = computeExpandedCanvasDimensions(assetA.width, assetA.height, mergeCropConfig.padding);
+        const oScale = canvas.width / Math.max(1, logicalDimensions.w);
+        ctx.save();
+        ctx.scale(oScale, oScale);
 
         if (mergeCropConfig.showGrid || showGridOverlay) {
           ctx.save();
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-          ctx.lineWidth = 1;
+          ctx.lineWidth = 1 / oScale;
           for (let gx = 0; gx < dims.canvasWidth; gx += 100) {
             ctx.beginPath();
             ctx.moveTo(gx, 0);
@@ -273,7 +276,7 @@ export const CentralWorkspace: React.FC = () => {
           ctx.fillRect(0, 0, 24, dims.canvasHeight);
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
           ctx.fillStyle = '#94a3b8';
-          ctx.font = '10px monospace';
+          ctx.font = `${10 / oScale}px monospace`;
           for (let rx = 0; rx <= dims.canvasWidth; rx += 100) {
             ctx.beginPath();
             ctx.moveTo(rx, 12);
@@ -293,8 +296,8 @@ export const CentralWorkspace: React.FC = () => {
         if (mergeCropConfig.showCenterGuides) {
           ctx.save();
           ctx.strokeStyle = 'rgba(59, 130, 246, 0.45)';
-          ctx.setLineDash([6, 6]);
-          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6 / oScale, 6 / oScale]);
+          ctx.lineWidth = 1.5 / oScale;
           ctx.beginPath();
           ctx.moveTo(dims.canvasWidth / 2, 0);
           ctx.lineTo(dims.canvasWidth / 2, dims.canvasHeight);
@@ -308,10 +311,10 @@ export const CentralWorkspace: React.FC = () => {
         const tA = mergeCropConfig.transformA;
         ctx.save();
         ctx.strokeStyle = '#10b981';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2 / oScale;
         ctx.strokeRect(tA.x, tA.y, tA.width, tA.height);
         ctx.fillStyle = '#10b981';
-        ctx.font = 'bold 13px sans-serif';
+        ctx.font = `bold ${13 / oScale}px sans-serif`;
         ctx.fillText(`Image A (${tA.width}×${tA.height})`, tA.x + 6, Math.max(16, tA.y - 6));
         ctx.restore();
 
@@ -320,10 +323,10 @@ export const CentralWorkspace: React.FC = () => {
           const tB = mergeCropConfig.transformB;
           ctx.save();
           ctx.strokeStyle = '#a855f7';
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 2.5 / oScale;
           ctx.strokeRect(tB.x, tB.y, tB.width, tB.height);
           ctx.fillStyle = '#a855f7';
-          ctx.font = 'bold 13px sans-serif';
+          ctx.font = `bold ${13 / oScale}px sans-serif`;
           ctx.fillText(`Image B (${tB.width}×${tB.height})`, tB.x + 6, Math.max(16, tB.y - 6));
           ctx.restore();
         }
@@ -332,7 +335,7 @@ export const CentralWorkspace: React.FC = () => {
         if (snapGuides.x !== null) {
           ctx.save();
           ctx.strokeStyle = '#f43f5e';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2 / oScale;
           ctx.beginPath();
           ctx.moveTo(snapGuides.x, 0);
           ctx.lineTo(snapGuides.x, dims.canvasHeight);
@@ -342,13 +345,15 @@ export const CentralWorkspace: React.FC = () => {
         if (snapGuides.y !== null) {
           ctx.save();
           ctx.strokeStyle = '#f43f5e';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2 / oScale;
           ctx.beginPath();
           ctx.moveTo(0, snapGuides.y);
           ctx.lineTo(dims.canvasWidth, snapGuides.y);
           ctx.stroke();
           ctx.restore();
         }
+
+        ctx.restore(); // end oScale
       }
 
       // Draw Edit Mode active layer bounding box

@@ -183,14 +183,20 @@ export function renderMergeCropToCanvas(
   assetB: SourceImageAsset | null,
   config: MergeCropConfig,
   exportFormat?: ExportFormat,
-  jpegBg?: string
+  jpegBg?: string,
+  maxPreviewDimension?: number
 ): HTMLCanvasElement {
   const dims = computeExpandedCanvasDimensions(assetA.width, assetA.height, config.padding);
+  // Preview cap: scale the context so all drawing below stays in logical coordinates
+  const previewScale = maxPreviewDimension
+    ? Math.min(1, maxPreviewDimension / Math.max(dims.canvasWidth, dims.canvasHeight))
+    : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = dims.canvasWidth;
-  canvas.height = dims.canvasHeight;
+  canvas.width = Math.max(1, Math.round(dims.canvasWidth * previewScale));
+  canvas.height = Math.max(1, Math.round(dims.canvasHeight * previewScale));
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
+  if (previewScale !== 1) ctx.scale(previewScale, previewScale);
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';

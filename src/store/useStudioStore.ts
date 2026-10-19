@@ -802,6 +802,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   removeLayer: (id) => {
     const st = get();
+    if (!st.layers.some((l) => l.id === id)) return;
     st.pushUndoSnapshot();
     const remaining = st.layers.filter((l) => l.id !== id);
     set({
@@ -827,21 +828,21 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   rotateActiveContext: (deg) => {
     const st = get();
-    st.pushUndoSnapshot();
     const targetId = st.activeLayerId || st.layers[st.layers.length - 1]?.id;
     if (!targetId) return;
     const layer = st.layers.find((l) => l.id === targetId);
     if (!layer || layer.locked) return;
+    st.pushUndoSnapshot();
     st.updateLayer(targetId, { rotation: (layer.rotation + deg) % 360 });
   },
 
   flipActiveContext: (axis) => {
     const st = get();
-    st.pushUndoSnapshot();
     const targetId = st.activeLayerId || st.layers[st.layers.length - 1]?.id;
     if (!targetId) return;
     const layer = st.layers.find((l) => l.id === targetId);
     if (!layer || layer.locked) return;
+    st.pushUndoSnapshot();
     if (axis === 'h') st.updateLayer(targetId, { flipH: !layer.flipH });
     else st.updateLayer(targetId, { flipV: !layer.flipV });
   },
@@ -1245,7 +1246,6 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   alignMergeImage: (target, command) => {
     const st = get();
-    st.pushUndoSnapshot();
     const cfg = st.mergeCropConfig;
     const assetA = st.assets.find((a) => a.id === cfg.imageAId) || st.assets[0];
     const assetB = st.assets.find((a) => a.id === cfg.imageBId) || st.assets[1] || st.assets[0];
@@ -1271,6 +1271,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
     if (target === 'A') {
       if (cfg.transformA.locked) return;
+      st.pushUndoSnapshot();
       const refRect =
         cfg.referenceMode === 'a-to-b'
           ? rectB
@@ -1287,6 +1288,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       set({ mergeCropConfig: { ...cfg, transformA: nextA } });
     } else {
       if (cfg.transformB.locked) return;
+      st.pushUndoSnapshot();
       const refRect = cfg.referenceMode === 'both-to-canvas' ? canvasRect : rectA;
       const nextB = applyMergeAlignment(
         cfg.transformB,

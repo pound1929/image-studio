@@ -30,8 +30,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-[fade-in_180ms_ease-out]">
+      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-[modal-pop_200ms_ease-out]">
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -47,7 +47,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white"
+            className="p-2 -m-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white"
           >
             <X className="w-4 h-4" />
           </button>
@@ -165,8 +165,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
             </div>
           </div>
 
-          {/* Keyboard Shortcuts Reference */}
-          <div className="space-y-2.5 pt-3 border-t border-slate-800">
+          {/* Keyboard Shortcuts Reference (desktop only — no physical keyboard on mobile) */}
+          <div className="space-y-2.5 pt-3 border-t border-slate-800 hidden md:block">
             <div className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-slate-400">
               <Keyboard className="w-3.5 h-3.5 text-emerald-400" />
               <span>Keyboard Shortcuts</span>

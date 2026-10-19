@@ -66,9 +66,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   ];
 
   return (
-    <header className="h-12 md:h-14 border-b border-slate-800 bg-slate-900 text-slate-100 px-2.5 md:px-4 flex items-center justify-between gap-2 select-none shrink-0 z-30">
+    <header className="h-12 md:h-14 border-b border-slate-800 bg-slate-900 text-slate-100 px-2.5 md:px-4 flex items-center justify-between gap-2 select-none shrink-0 z-30 overflow-x-auto">
       {/* Left: Brand, Sidebar Toggle & File Actions */}
-      <div className="flex items-center gap-1.5 md:gap-2.5 min-w-0">
+      <div className="flex items-center gap-1.5 md:gap-2.5 min-w-0 shrink-0">
         <button
           onClick={onToggleLeftPanel}
           className={`hidden md:flex p-1.5 rounded-md border transition ${
@@ -85,7 +85,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-sm shadow-blue-500/30 font-bold text-white text-xs md:text-sm shrink-0">
             IS
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 hidden sm:block">
             <div className="font-semibold text-xs md:text-sm tracking-tight leading-none flex items-center gap-1">
               <span className="truncate">Image Studio</span>
               <span className="hidden sm:inline-block text-[9px] font-semibold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
@@ -101,7 +101,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenFilesClick}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-100 border border-slate-700 transition shrink-0"
+          className="flex items-center gap-1.5 px-2.5 py-2 md:py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-100 border border-slate-700 transition shrink-0"
           title="Open or add images (Ctrl+O or Drag & Drop)"
         >
           <FolderOpen className="w-3.5 h-3.5 text-blue-400" />
@@ -112,7 +112,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <button
             onClick={undo}
             disabled={past.length === 0}
-            className="p-1.5 rounded hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition"
+            className="h-10 w-10 md:h-auto md:w-auto md:p-1.5 flex items-center justify-center rounded hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition"
             title={`Undo (Ctrl+Z) — ${past.length} steps`}
             aria-label="Undo"
           >
@@ -121,7 +121,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <button
             onClick={redo}
             disabled={future.length === 0}
-            className="p-1.5 rounded hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition"
+            className="h-10 w-10 md:h-auto md:w-auto md:p-1.5 flex items-center justify-center rounded hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition"
             title={`Redo (Ctrl+Y) — ${future.length} steps`}
             aria-label="Redo"
           >
@@ -129,7 +129,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </button>
           <button
             onClick={revertProjectToOriginal}
-            className="p-1.5 rounded hover:bg-slate-700 text-amber-300 transition"
+            className="h-10 w-10 md:h-auto md:w-auto md:p-1.5 flex items-center justify-center rounded hover:bg-slate-700 text-amber-300 transition"
             title="Revert all changes back to untouched original source image"
             aria-label="Revert to Original"
           >
@@ -167,7 +167,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
         <button
           onClick={() => setShowCompare(!showCompare)}
-          className={`flex items-center gap-1.5 px-2 md:px-2.5 py-1.5 rounded-md text-xs font-medium border transition ${
+          className={`flex items-center gap-1.5 px-2 md:px-2.5 py-2 md:py-1.5 rounded-md text-xs font-medium border transition ${
             showCompare
               ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
               : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
@@ -180,7 +180,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenProfileModal}
-          className="flex items-center gap-1.5 px-2 md:px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition"
+          className="flex items-center gap-1.5 px-2 md:px-2.5 py-2 md:py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition"
           title="Save / Load / Import / Export Profiles"
         >
           <Bookmark className="w-3.5 h-3.5 text-purple-400" />
@@ -191,7 +191,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={toggleTheme}
-          className="p-1.5 md:p-2 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
+          className="h-10 w-10 md:h-auto md:w-auto md:p-2 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center justify-center"
           title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Theme`}
           aria-label="Toggle Theme"
         >
@@ -204,7 +204,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenSettingsModal}
-          className="p-1.5 md:p-2 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
+          className="h-10 w-10 md:h-auto md:w-auto md:p-2 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center justify-center"
           title="Studio Settings & Keyboard Shortcuts"
           aria-label="Settings"
         >
@@ -213,7 +213,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenExportModal}
-          className="flex items-center gap-1.5 px-2.5 md:px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-sm transition"
+          className="hidden md:flex items-center gap-1.5 px-2.5 md:px-3.5 py-2 md:py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-sm transition"
           title="Export High-Resolution Output or Batch ZIP"
         >
           <Download className="w-3.5 h-3.5" />

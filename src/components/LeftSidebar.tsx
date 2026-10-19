@@ -74,14 +74,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           {activeMode === 'crop' && activeCropSubMode !== 'merge' && (
             <button
               onClick={() => selectAllBatch(selectedBatchIds.length < assets.length)}
-              className="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+              className={`text-[11px] px-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition ${isMobileSheet ? 'py-1.5' : 'py-0.5'}`}
             >
               {selectedBatchIds.length === assets.length ? 'None' : 'All'}
             </button>
           )}
           <button
             onClick={onOpenFilesClick}
-            className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 transition"
+            className={`flex items-center gap-1 text-[11px] px-2 rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 transition ${isMobileSheet ? 'py-1.5' : 'py-0.5'}`}
           >
             <Plus className="w-3 h-3" />
             <span>Add</span>
@@ -113,7 +113,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       e.stopPropagation();
                       toggleBatchSelect(asset.id);
                     }}
-                    className="text-slate-400 hover:text-blue-400"
+                    className={`text-slate-400 hover:text-blue-400 ${isMobileSheet ? 'p-2' : ''}`}
                     title="Select for Batch Processing"
                   >
                     {isBatchChecked ? (
@@ -147,7 +147,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       e.stopPropagation();
                       addImageLayerFromAsset(asset.id);
                     }}
-                    className="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-blue-300 flex items-center gap-1 transition"
+                    className={`text-[11px] px-2 rounded bg-slate-800 hover:bg-slate-700 text-blue-300 flex items-center gap-1 transition ${isMobileSheet ? 'py-2' : 'py-0.5'}`}
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add as Layer</span>
@@ -162,7 +162,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       e.stopPropagation();
                       setMergeImageA(asset.id);
                     }}
-                    className={`flex-1 text-[11px] py-1 rounded font-medium flex items-center justify-center gap-1 transition ${
+                    className={`flex-1 text-[11px] ${isMobileSheet ? 'py-2' : 'py-1'} rounded font-medium flex items-center justify-center gap-1 transition ${
                       isMergeA
                         ? 'bg-emerald-600 text-white'
                         : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
@@ -176,7 +176,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       e.stopPropagation();
                       setMergeImageB(asset.id);
                     }}
-                    className={`flex-1 text-[11px] py-1 rounded font-medium flex items-center justify-center gap-1 transition ${
+                    className={`flex-1 text-[11px] ${isMobileSheet ? 'py-2' : 'py-1'} rounded font-medium flex items-center justify-center gap-1 transition ${
                       isMergeB
                         ? 'bg-purple-600 text-white'
                         : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
@@ -269,7 +269,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         e.stopPropagation();
                         updateLayer(layer.id, { visible: !layer.visible }, true);
                       }}
-                      className="text-slate-400 hover:text-white"
+                      className={`text-slate-400 hover:text-white ${isMobileSheet ? 'p-1.5' : 'p-1'}`}
                       title={layer.visible ? 'Hide Layer' : 'Show Layer'}
                     >
                       {layer.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5 text-slate-600" />}
@@ -279,7 +279,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         e.stopPropagation();
                         updateLayer(layer.id, { locked: !layer.locked }, true);
                       }}
-                      className="text-slate-400 hover:text-white"
+                      className={`text-slate-400 hover:text-white ${isMobileSheet ? 'p-1.5' : 'p-1'}`}
                       title={layer.locked ? 'Unlock Layer' : 'Lock Layer'}
                     >
                       {layer.locked ? (
@@ -297,7 +297,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         e.stopPropagation();
                         reorderLayer(layer.id, 'up');
                       }}
-                      className="p-1 hover:bg-slate-700 rounded"
+                      className={`${isMobileSheet ? 'p-2' : 'p-1'} hover:bg-slate-700 rounded`}
                       title="Bring Forward"
                     >
                       <ArrowUp className="w-3 h-3" />
@@ -307,7 +307,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         e.stopPropagation();
                         reorderLayer(layer.id, 'down');
                       }}
-                      className="p-1 hover:bg-slate-700 rounded"
+                      className={`${isMobileSheet ? 'p-2' : 'p-1'} hover:bg-slate-700 rounded`}
                       title="Send Backward"
                     >
                       <ArrowDown className="w-3 h-3" />
@@ -317,7 +317,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         e.stopPropagation();
                         duplicateLayer(layer.id);
                       }}
-                      className="p-1 hover:bg-slate-700 rounded"
+                      className={`${isMobileSheet ? 'p-2' : 'p-1'} hover:bg-slate-700 rounded`}
                       title="Duplicate Layer"
                     >
                       <Copy className="w-3 h-3" />
@@ -327,7 +327,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         e.stopPropagation();
                         removeLayer(layer.id);
                       }}
-                      className="p-1 hover:bg-red-500/20 text-red-400 rounded"
+                      className={`${isMobileSheet ? 'p-2' : 'p-1'} hover:bg-red-500/20 text-red-400 rounded`}
                       title="Delete Layer"
                     >
                       <Trash2 className="w-3 h-3" />

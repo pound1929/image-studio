@@ -33,3 +33,54 @@
 input[type="range"] {
   accent-color: #3b82f6;
 }
+
+/* Mobile & touch ergonomics */
+button,
+[role="button"],
+a,
+input[type="checkbox"],
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  overscroll-behavior: none;
+}
+
+@media (max-width: 767px) {
+  /* Keep iOS Safari from force-zooming the page when a field is focused */
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Give native sliders & checkboxes a usable touch surface */
+  input[type="range"] {
+    height: 24px;
+    background: transparent;
+  }
+  input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+}

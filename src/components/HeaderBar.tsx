@@ -66,9 +66,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   ];
 
   return (
-    <header className="h-12 md:h-14 border-b border-slate-800 bg-slate-900 text-slate-100 px-2.5 md:px-4 flex items-center justify-between gap-2 select-none shrink-0 z-30">
+    <header className="h-12 md:h-14 border-b border-slate-800 bg-slate-900 text-slate-100 px-2.5 md:px-4 flex items-center justify-between gap-2 select-none shrink-0 z-30 overflow-x-auto">
       {/* Left: Brand, Sidebar Toggle & File Actions */}
-      <div className="flex items-center gap-1.5 md:gap-2.5 min-w-0">
+      <div className="flex items-center gap-1.5 md:gap-2.5 min-w-0 shrink-0">
         <button
           onClick={onToggleLeftPanel}
           className={`hidden md:flex p-1.5 rounded-md border transition ${
@@ -85,7 +85,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-sm shadow-blue-500/30 font-bold text-white text-xs md:text-sm shrink-0">
             IS
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 hidden sm:block">
             <div className="font-semibold text-xs md:text-sm tracking-tight leading-none flex items-center gap-1">
               <span className="truncate">Image Studio</span>
               <span className="hidden sm:inline-block text-[9px] font-semibold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
@@ -213,7 +213,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenExportModal}
-          className="flex items-center gap-1.5 px-2.5 md:px-3.5 py-2 md:py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-sm transition"
+          className="hidden md:flex items-center gap-1.5 px-2.5 md:px-3.5 py-2 md:py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-sm transition"
           title="Export High-Resolution Output or Batch ZIP"
         >
           <Download className="w-3.5 h-3.5" />

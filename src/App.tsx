@@ -6,6 +6,7 @@ import {
   Image as ImageIcon,
   Wrench,
   X,
+  Download,
 } from 'lucide-react';
 import { HeaderBar } from './components/HeaderBar';
 import { LeftSidebar } from './components/LeftSidebar';
@@ -364,6 +365,14 @@ export function App() {
         >
           <Wrench className="w-4 h-4" />
           <span>Adjust</span>
+        </button>
+
+        <button
+          onClick={() => setExportModalOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition text-blue-300"
+        >
+          <Download className="w-4 h-4" />
+          <span>Export</span>
         </button>
       </nav>
 

@@ -177,10 +177,13 @@ export const CentralWorkspace: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeMode, activeCropSubMode, activeLayerId, layers, nudgeMergeImage, updateLayer]);
 
-  // Render preview to mainCanvasRef (and originalCanvasRef when comparing)
+  // Render preview to mainCanvasRef (and originalCanvasRef when comparing).
+  // Coalesced to one render per animation frame so rapid state changes
+  // (slider ticks, drags) don't queue multiple full compositions per frame.
   useEffect(() => {
-    const canvas = mainCanvasRef.current;
-    if (!canvas) return;
+    const frame = requestAnimationFrame(() => {
+      const canvas = mainCanvasRef.current;
+      if (!canvas) return;
 
     let rendered: HTMLCanvasElement | null = null;
 
@@ -408,6 +411,8 @@ export const CentralWorkspace: React.FC = () => {
         }
       }
     }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [
     activeMode,
     activeCropSubMode,

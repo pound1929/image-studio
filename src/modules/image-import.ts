@@ -73,7 +73,8 @@ export async function decodeImageFile(file: File): Promise<SourceImageAsset> {
 export function loadImageElement(dataUrl: string, label = 'image'): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    // data: URLs don't support CORS mode — setting it logs net::ERR_INVALID_URL
+    if (!dataUrl.startsWith('data:')) img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`Failed to decode image data for "${label}". The file may be corrupted.`));
     img.src = dataUrl;

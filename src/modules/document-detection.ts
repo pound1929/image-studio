@@ -126,7 +126,7 @@ export function detectDocumentAndTextRegions(
         break;
       }
     }
-    for (let x = docRight; x >= textLeft; x++) {
+    for (let x = docRight; x >= textLeft; x--) {
       if (colTextEnergy[x] >= cThresh) {
         textRight = x;
         break;

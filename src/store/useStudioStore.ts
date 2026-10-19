@@ -1178,6 +1178,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const aspect = nativeW / nativeH;
       next.height = Math.max(1, Math.round(patch.width / aspect));
       next.scale = Number((next.width / nativeW).toFixed(4));
+    } else if (patch.height !== undefined && next.preserveAspectRatio && patch.width === undefined) {
+      const aspect = nativeW / nativeH;
+      next.width = Math.max(1, Math.round(patch.height * aspect));
+      next.scale = Number((next.width / nativeW).toFixed(4));
     }
     set({
       mergeCropConfig: {

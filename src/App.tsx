@@ -16,6 +16,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { ExportModal } from './components/ExportModal';
 import { SettingsModal } from './components/SettingsModal';
 import { useStudioStore } from './store/useStudioStore';
+import { ParticleCanvas } from './components/ParticleCanvas';
 import { createBuiltInSampleAssets, decodeImageFile } from './modules/image-import';
 import { AppMode, SourceImageAsset } from './types/studio';
 
@@ -56,7 +57,17 @@ export function App() {
     undo,
     redo,
     setError,
+    exportSeq,
   } = useStudioStore();
+
+  // Spark burst celebration whenever an export succeeds (single or batch)
+  const [celebrateKey, setCelebrateKey] = useState(0);
+  const lastSeqRef = useRef(exportSeq);
+  useEffect(() => {
+    if (exportSeq === lastSeqRef.current) return;
+    lastSeqRef.current = exportSeq;
+    setCelebrateKey((k) => k + 1);
+  }, [exportSeq]);
 
   // Initialize IndexedDB profiles/session and load starter sample images once
   useEffect(() => {
@@ -186,8 +197,23 @@ export function App() {
       />
 
       {isDraggingOver && (
-        <div className="fixed inset-0 z-50 bg-blue-600/25 border-4 border-dashed border-blue-400 flex items-center justify-center pointer-events-none">
-          <div className="px-6 py-4 rounded-xl bg-slate-900/95 border border-blue-500 text-lg font-bold text-white shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-blue-600/25 flex items-center justify-center pointer-events-none animate-[fade-in_150ms_ease-out]">
+          <svg className="absolute inset-2 w-[calc(100%-1rem)] h-[calc(100%-1rem)]" aria-hidden="true">
+            <rect
+              x="1"
+              y="1"
+              width="calc(100% - 2px)"
+              height="calc(100% - 2px)"
+              rx="12"
+              fill="none"
+              stroke="#60a5fa"
+              strokeWidth="2"
+              strokeDasharray="10 6"
+              className="anim-march"
+              style={{ animation: 'march-ants 0.7s linear infinite' }}
+            />
+          </svg>
+          <div className="px-6 py-4 rounded-xl bg-slate-900/95 border border-blue-500 text-lg font-bold text-white shadow-2xl anim-sparkle-in" style={{ animation: 'sparkle-in 200ms ease-out' }}>
             Drop Images Here to Import at Native Resolution
           </div>
         </div>
@@ -207,6 +233,15 @@ export function App() {
 
       {/* Main Studio Body */}
       <div className="flex-1 min-h-0 flex overflow-hidden relative">
+        {celebrateKey > 0 && (
+          <ParticleCanvas
+            key={celebrateKey}
+            variant="burst"
+            origin={{ x: 0.5, y: 0.45 }}
+            onDone={() => setCelebrateKey(0)}
+            className="z-20"
+          />
+        )}
         {/* Desktop Left Sidebar */}
         {showLeftPanel && (
           <div className="hidden md:flex h-full shrink-0">
@@ -303,7 +338,7 @@ export function App() {
       >
         <button
           onClick={() => handleMobileModeSelect('edit')}
-          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition active:scale-[0.96] ${
             activeMode === 'edit' && mobileSheet === 'none'
               ? 'text-blue-400 bg-blue-500/15'
               : 'text-slate-400'
@@ -315,7 +350,7 @@ export function App() {
 
         <button
           onClick={() => handleMobileModeSelect('smart')}
-          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition active:scale-[0.96] ${
             activeMode === 'smart' && mobileSheet === 'none'
               ? 'text-blue-400 bg-blue-500/15'
               : 'text-slate-400'
@@ -327,7 +362,7 @@ export function App() {
 
         <button
           onClick={() => handleMobileModeSelect('crop')}
-          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition active:scale-[0.96] ${
             activeMode === 'crop' && mobileSheet === 'none'
               ? 'text-blue-400 bg-blue-500/15'
               : 'text-slate-400'
@@ -343,7 +378,7 @@ export function App() {
           onClick={() =>
             setMobileSheet((cur) => (cur === 'assets' ? 'none' : 'assets'))
           }
-          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition active:scale-[0.96] ${
             mobileSheet === 'assets'
               ? 'text-emerald-300 bg-emerald-500/20 border border-emerald-500/40'
               : 'text-slate-300'
@@ -357,7 +392,7 @@ export function App() {
           onClick={() =>
             setMobileSheet((cur) => (cur === 'inspector' ? 'none' : 'inspector'))
           }
-          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[52px] px-2.5 py-2 rounded-lg text-[10px] font-medium transition active:scale-[0.96] ${
             mobileSheet === 'inspector'
               ? 'text-purple-300 bg-purple-500/20 border border-purple-500/40'
               : 'text-slate-300'

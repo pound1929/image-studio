@@ -55,7 +55,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     setShowCompare,
     profiles,
     activeProfileId,
+    assets,
   } = useStudioStore();
+
+  const studioEmpty = assets.length === 0;
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
 
@@ -101,7 +104,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenFilesClick}
-          className="flex items-center gap-1.5 px-2.5 py-2 md:py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-100 border border-slate-700 transition shrink-0"
+          className={`flex items-center gap-1.5 px-2.5 py-2 md:py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-100 border transition shrink-0 active:scale-[0.96] ${
+            studioEmpty ? 'border-blue-500/60 anim-pulse-ring' : 'border-slate-700'
+          }`}
+          style={studioEmpty ? { animation: 'pulse-ring 1.8s ease-out infinite' } : undefined}
           title="Open or add images (Ctrl+O or Drag & Drop)"
         >
           <FolderOpen className="w-3.5 h-3.5 text-blue-400" />
@@ -149,7 +155,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <button
               key={m.id}
               onClick={() => setMode(m.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition active:scale-[0.96] ${
                 isActive
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -167,7 +173,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
         <button
           onClick={() => setShowCompare(!showCompare)}
-          className={`flex items-center gap-1.5 px-2 md:px-2.5 py-2 md:py-1.5 rounded-md text-xs font-medium border transition ${
+          className={`flex items-center gap-1.5 px-2 md:px-2.5 py-2 md:py-1.5 rounded-md text-xs font-medium border transition active:scale-[0.96] ${
             showCompare
               ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
               : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
@@ -213,7 +219,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenExportModal}
-          className="hidden md:flex items-center gap-1.5 px-2.5 md:px-3.5 py-2 md:py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-sm transition"
+          className="hidden md:flex items-center gap-1.5 px-2.5 md:px-3.5 py-2 md:py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-sm shadow-blue-900/40 transition active:scale-[0.96]"
           title="Export High-Resolution Output or Batch ZIP"
         >
           <Download className="w-3.5 h-3.5" />

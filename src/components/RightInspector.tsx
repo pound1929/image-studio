@@ -137,6 +137,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
     processingProgress,
     setProcessing,
     setStatus,
+    bumpExportSeq,
   } = useStudioStore();
 
   const [newPresetName, setNewPresetName] = useState('');
@@ -203,6 +204,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ isMobileSheet = 
           isSmartDoc ? 'Smart_Document_Crop_Batch.zip' : 'Batch_Cropped_Images.zip'
         );
         setStatus(`Exported ${zipItems.length} images as ZIP archive`);
+        bumpExportSeq();
       }
     } finally {
       setProcessing(false, 0);

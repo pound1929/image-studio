@@ -57,19 +57,17 @@ export function App() {
     undo,
     redo,
     setError,
-    statusMessage,
+    exportSeq,
   } = useStudioStore();
 
-  // Spark burst celebration whenever an export succeeds (status = "Exported ...")
+  // Spark burst celebration whenever an export succeeds (single or batch)
   const [celebrateKey, setCelebrateKey] = useState(0);
-  const lastStatusRef = useRef(statusMessage);
+  const lastSeqRef = useRef(exportSeq);
   useEffect(() => {
-    if (statusMessage === lastStatusRef.current) return;
-    lastStatusRef.current = statusMessage;
-    if (statusMessage && /^exported/i.test(statusMessage)) {
-      setCelebrateKey((k) => k + 1);
-    }
-  }, [statusMessage]);
+    if (exportSeq === lastSeqRef.current) return;
+    lastSeqRef.current = exportSeq;
+    setCelebrateKey((k) => k + 1);
+  }, [exportSeq]);
 
   // Initialize IndexedDB profiles/session and load starter sample images once
   useEffect(() => {

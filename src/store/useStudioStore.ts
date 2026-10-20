@@ -76,6 +76,9 @@ interface StudioState {
   errorMessage: string | null;
   isProcessing: boolean;
   processingProgress: number; // 0..100
+  // Monotonic counter bumped on every successful export — lets UI fire
+  // celebrations even when the status text is identical to the previous one.
+  exportSeq: number;
 
   // Source Assets & Layers
   assets: SourceImageAsset[];
@@ -125,6 +128,7 @@ interface StudioState {
   setCompareMode: (mode: 'split' | 'side-by-side') => void;
   setCompareSlider: (val: number) => void;
   setStatus: (msg: string) => void;
+  bumpExportSeq: () => void;
   setError: (err: string | null) => void;
   setProcessing: (busy: boolean, progress?: number) => void;
 
@@ -245,6 +249,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   errorMessage: null,
   isProcessing: false,
   processingProgress: 0,
+  exportSeq: 0,
 
   assets: [],
   activeAssetId: null,
@@ -314,6 +319,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   setCompareMode: (compareMode) => set({ compareMode }),
   setCompareSlider: (compareSlider) => set({ compareSlider }),
   setStatus: (statusMessage) => set({ statusMessage }),
+
+  bumpExportSeq: () => set((s) => ({ exportSeq: s.exportSeq + 1 })),
   setError: (errorMessage) => set({ errorMessage }),
   setProcessing: (isProcessing, processingProgress = 0) => set({ isProcessing, processingProgress }),
 

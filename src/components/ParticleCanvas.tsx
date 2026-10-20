@@ -35,25 +35,26 @@ export const ParticleCanvas: React.FC<ParticleCanvasProps> = ({
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let raf = 0;
     let disposed = false;
+    const field = variant === 'ambient' ? new AmbientField() : null;
+
+    const cw = () => canvas.clientWidth;
+    const ch = () => canvas.clientHeight;
 
     const resize = () => {
       const { clientWidth: w, clientHeight: h } = canvas;
       canvas.width = Math.max(1, Math.round(w * dpr));
       canvas.height = Math.max(1, Math.round(h * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Resizing clears the buffer — repaint the static field so
+      // RO's initial/later callbacks never leave the canvas blank.
+      if (field && reduced) field.renderStill(ctx, w, h);
     };
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    const cw = () => canvas.clientWidth;
-    const ch = () => canvas.clientHeight;
-
-    if (variant === 'ambient') {
-      const field = new AmbientField();
-      if (reduced) {
-        field.renderStill(ctx, cw(), ch());
-      } else {
+    if (variant === 'ambient' && field) {
+      if (!reduced) {
         let prev = performance.now();
         const loop = (now: number) => {
           if (disposed) return;

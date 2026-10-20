@@ -48,6 +48,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => 
     exportConfig,
     updateExportConfig,
     setStatus,
+    bumpExportSeq,
   } = useStudioStore();
 
   const [estimatedBytes, setEstimatedBytes] = useState<number | null>(null);
@@ -166,6 +167,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => 
       );
       triggerDownloadBlob(blob, filename);
       setStatus(`Exported ${filename} (${canvas.width}×${canvas.height}px)`);
+      bumpExportSeq();
       onClose();
     } finally {
       setIsExporting(false);
@@ -204,6 +206,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => 
       const zipBlob = await createBatchZipBlob(items);
       triggerDownloadBlob(zipBlob, `Image_Studio_Batch_${exportConfig.format.toUpperCase()}.zip`);
       setStatus(`Exported batch ZIP with ${items.length} images`);
+      bumpExportSeq();
       onClose();
     } finally {
       setIsExporting(false);

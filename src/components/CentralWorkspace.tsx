@@ -6,8 +6,10 @@ import {
   Grid,
   Magnet,
   AlertTriangle,
+  ImagePlus,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
+import { ParticleCanvas } from './ParticleCanvas';
 import {
   renderBatchCropItemToCanvas,
   renderCompositionToCanvas,
@@ -57,6 +59,8 @@ export const CentralWorkspace: React.FC = () => {
     statusMessage,
     errorMessage,
     setError,
+    isProcessing,
+    processingProgress,
   } = useStudioStore();
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -815,6 +819,22 @@ export const CentralWorkspace: React.FC = () => {
         }}
         className="flex-1 min-h-0 overflow-auto flex items-center justify-center p-3 md:p-6 checkerboard relative touch-none"
       >
+        {assets.length === 0 && (
+          <div className="absolute inset-0 overflow-hidden">
+            <ParticleCanvas variant="ambient" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 pointer-events-none">
+              <div
+                className="anim-float w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-sky-300"
+                style={{ animation: 'float-y 3.2s ease-in-out infinite' }}
+              >
+                <ImagePlus className="w-7 h-7" />
+              </div>
+              <p className="text-sm text-slate-400 anim-sparkle-in" style={{ animation: 'sparkle-in 300ms ease-out 120ms both' }}>
+                Drop images here, or press Open
+              </p>
+            </div>
+          </div>
+        )}
         <div className="m-auto flex items-center justify-center">
           {showCompare && (activeMode === 'edit' || activeMode === 'smart') ? (
             <div className="flex items-center gap-3">
@@ -881,6 +901,17 @@ export const CentralWorkspace: React.FC = () => {
               className="relative shadow-2xl border border-slate-700/80"
               style={{ width: `${displayWidthPx}px`, height: `${displayHeightPx}px` }}
             >
+              {isProcessing && (
+                <div className="absolute inset-0 overflow-hidden pointer-events-none z-10">
+                  <div
+                    className="anim-shimmer absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-sky-300/10 to-transparent"
+                    style={{ animation: 'shimmer-sweep 1.4s ease-in-out infinite' }}
+                  />
+                  <div className="absolute top-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-slate-900/85 border border-slate-700 text-[10px] text-sky-300">
+                    Processing {processingProgress}%
+                  </div>
+                </div>
+              )}
               <canvas
                 ref={mainCanvasRef}
                 style={{ width: `${displayWidthPx}px`, height: `${displayHeightPx}px` }}
